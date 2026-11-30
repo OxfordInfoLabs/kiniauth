@@ -23,6 +23,8 @@ export class AccountUsersComponent implements OnInit {
     @Input() inviteUserRoute: string;
     @Input() disableInvite: boolean;
     @Input() createAdminUser: boolean;
+    @Input() maxUsersAllowed: number;
+    @Input() maxUsersMessage: string;
 
     public users: any[];
     public invitations: any;
@@ -43,6 +45,7 @@ export class AccountUsersComponent implements OnInit {
     public newAdminName = '';
     public newAdminPassword: string = null;
     public newAdminAdded = false;
+    public reachedMaxUsers = false;
 
     constructor(private userService: UserService,
                 private accountService: AccountService,
@@ -51,7 +54,13 @@ export class AccountUsersComponent implements OnInit {
                 private matSnackbar: MatSnackBar) {
     }
 
-    ngOnInit() {
+    async ngOnInit() {
+
+        if (this.maxUsersAllowed){
+           const totalUsers = await this.accountService.getTotalUsersOnAccount();
+           this.reachedMaxUsers = totalUsers >= this.maxUsersAllowed;
+        }
+
         merge(this.searchText, this.limit, this.offset, this.reloadUsers)
             .pipe(
                 debounceTime(300),

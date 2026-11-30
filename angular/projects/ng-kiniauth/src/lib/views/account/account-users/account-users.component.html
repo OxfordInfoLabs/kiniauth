@@ -8,13 +8,16 @@
         </p>
       </div>
     </div>
-    <div class="mt-6 flex flex-col-reverse justify-stretch">
-      @if (!disableInvite) {
-        <button type="button" [routerLink]="[inviteUserRoute || '/invite-user']"
-          class="inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary focus:outline-none">
-          Invite User
-        </button>
-      }
+      <div class="mt-6 flex flex-col-reverse justify-stretch">
+          @if (!disableInvite) {
+              <button type="button" [disabled]="reachedMaxUsers" [routerLink]="[inviteUserRoute || '/invite-user']"
+              class="inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary focus:outline-none disabled:bg-gray-300"
+                      [matTooltip]="maxUsersMessage"
+                      matTooltipPosition="left"
+                      [matTooltipDisabled]="!reachedMaxUsers">
+              Invite User
+            </button>
+          }
 
       @if (createAdminUser) {
         <button type="button" (click)="newAdminUser = true;"

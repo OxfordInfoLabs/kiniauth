@@ -47,6 +47,7 @@ import {MatSnackBarModule} from '@angular/material/snack-bar';
 import { GroupInvitationComponent } from './lib/views/group-invitation/group-invitation.component';
 import { SsoConfigurationComponent } from './lib/views/auth/sso-configuration/sso-configuration.component';
 import { SsoInitialisationComponent } from './lib/views/auth/sso-initialisation/sso-initialisation.component';
+import {MatTooltip} from "@angular/material/tooltip";
 
 @NgModule({
     declarations: [
@@ -123,6 +124,7 @@ import { SsoInitialisationComponent } from './lib/views/auth/sso-initialisation/
         MatChipsModule,
         MatCheckboxModule,
         MatSnackBarModule,
+        MatTooltip,
     ],
     providers: [
         provideHttpClient(withInterceptorsFromDi())
