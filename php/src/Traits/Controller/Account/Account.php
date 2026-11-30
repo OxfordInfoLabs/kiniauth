@@ -289,4 +289,17 @@ trait Account {
         $this->accountService->revokeActiveAccountInvitationEmail($emailAddress);
     }
 
+
+    /**
+     * Get the total number of users that are currently active or have been invited to this account.
+     *
+     * @http GET /totalUsers
+     *
+     * @return int
+     *
+     */
+    public function getTotalUsers() {
+        return $this->accountService->getTotalUsersOnAccount();
+    }
+
 }

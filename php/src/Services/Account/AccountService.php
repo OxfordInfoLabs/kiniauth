@@ -750,4 +750,21 @@ class AccountService {
     }
 
 
+    /**
+     * Calculate the total number of active users and users that have been invited to this account
+     *
+     * @param $accountId
+     * @return int
+     */
+    public function getTotalUsersOnAccount($accountId = Account::LOGGED_IN_ACCOUNT){
+        // Get existing users for this account
+        $existingUsers = UserRole::filter("WHERE accountId = ?", $accountId);
+
+        // Get pending user invites
+        $pendingInvites = $this->getActiveAccountInvitationEmailAddresses();
+
+        return (sizeof($existingUsers) + sizeof($pendingInvites));
+    }
+
+
 }
