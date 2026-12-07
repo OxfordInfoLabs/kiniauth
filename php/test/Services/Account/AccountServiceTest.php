@@ -1021,4 +1021,27 @@ class AccountServiceTest extends TestBase {
 
     }
 
+
+    public function testCanGetTotalUsersOnAccount(){
+
+        AuthenticationHelper::login("sam@samdavisdesign.co.uk", "password");
+
+        $this->mockPendingActionService->returnValue("getAllPendingActionsForTypeAndObjectId", [
+            new PendingAction("USER_INVITE", 1, ["emailAddress" => "sam@mydomain.com"]),
+            new PendingAction("USER_INVITE", 1, ["emailAddress" => "mark@mydomain.com"]),
+        ], ["USER_INVITE", 1]);
+
+        $total = $this->mockedAccountService->getTotalUsersOnAccount(1);
+
+        $this->assertEquals(4, $total);
+
+
+        $this->mockPendingActionService->returnValue("getAllPendingActionsForTypeAndObjectId", [], ["USER_INVITE", 1]);
+
+        $total = $this->mockedAccountService->getTotalUsersOnAccount(1);
+
+        $this->assertEquals(2, $total);
+
+    }
+
 }

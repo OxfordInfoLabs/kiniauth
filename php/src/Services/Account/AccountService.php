@@ -761,7 +761,7 @@ class AccountService {
         $existingUsers = UserRole::filter("WHERE accountId = ?", $accountId);
 
         // Get pending user invites
-        $pendingInvites = $this->getActiveAccountInvitationEmailAddresses();
+        $pendingInvites = $this->getActiveAccountInvitationEmailAddresses($accountId);
 
         return (sizeof($existingUsers) + sizeof($pendingInvites));
     }
