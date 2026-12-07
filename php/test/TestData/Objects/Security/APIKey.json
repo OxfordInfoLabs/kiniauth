@@ -12,6 +12,31 @@
     ]
   },
   {
+    "accountId": 1,
+    "apiKey": "SAMS_API_KEY",
+    "apiSecret": "SAMS_API_SECRET",
+    "roles": [
+      {
+        "scopeId": 1,
+        "scope": "ACCOUNT",
+        "accountId": 1,
+        "roleId": 1
+      },
+      {
+        "scope": "PROJECT",
+        "scopeId": "exchange",
+        "accountId": 1,
+        "roleId": 3
+      },
+      {
+        "scope": "PROJECT",
+        "scopeId": "exchange",
+        "accountId": 1,
+        "roleId": 4
+      }
+    ]
+  },
+  {
     "apiKey": "PROJECTSPECIFICKEY",
     "apiSecret": "PROJECTSPECIFICSECRET",
     "roles": [
