@@ -1,6 +1,6 @@
 {
   "name": "ng-kiniauth",
-  "version": "20.0.29",
+  "version": "20.0.30",
   "dependencies": {
     "tslib": "^2.0.0"
   }
