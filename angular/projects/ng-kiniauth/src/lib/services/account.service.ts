@@ -157,4 +157,9 @@ export class AccountService {
         return this.http.delete(this.config.accessHttpURL + '/account/externalIdentifier').toPromise();
     }
 
+    public async getTotalUsersOnAccount(){
+        return this.http.get<number>(this.config.accessHttpURL + '/account/totalUsers').toPromise();
+
+    }
+
 }

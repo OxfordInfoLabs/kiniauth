@@ -324,8 +324,7 @@ class AccountService {
     public function setAccountExpiryDate( $accountId, $expiryDate) {
         $dateNow = new \DateTime();
         if ($expiryDate !== null) {
-            $newExpiryDate = date_create_from_format("Y-m-d H:i:s", $expiryDate);
-            $newExpiryDate->setTime(00, 00, 00);
+            $newExpiryDate = new \DateTime($expiryDate);
         } else {
             $newExpiryDate = null;
         }
@@ -748,6 +747,23 @@ class AccountService {
         } else {
             throw new ObjectNotFoundException(Account::class, $externalIdentifier);
         }
+    }
+
+
+    /**
+     * Calculate the total number of active users and users that have been invited to this account
+     *
+     * @param $accountId
+     * @return int
+     */
+    public function getTotalUsersOnAccount($accountId = Account::LOGGED_IN_ACCOUNT){
+        // Get existing users for this account
+        $existingUsers = UserRole::filter("WHERE accountId = ?", $accountId);
+
+        // Get pending user invites
+        $pendingInvites = $this->getActiveAccountInvitationEmailAddresses($accountId);
+
+        return (sizeof($existingUsers) + sizeof($pendingInvites));
     }
 
 

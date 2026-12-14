@@ -8,13 +8,16 @@
         </p>
       </div>
     </div>
-    <div class="mt-6 flex flex-col-reverse justify-stretch">
-      @if (!disableInvite) {
-        <button type="button" [routerLink]="[inviteUserRoute || '/invite-user']"
-          class="inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary focus:outline-none">
-          Invite User
-        </button>
-      }
+      <div class="mt-6 flex flex-col-reverse justify-stretch">
+          @if (!disableInvite) {
+              <button type="button" [disabled]="reachedMaxUsers" [routerLink]="[inviteUserRoute || '/invite-user']"
+              class="inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary focus:outline-none disabled:bg-gray-300"
+                      [matTooltip]="maxUsersMessage"
+                      matTooltipPosition="left"
+                      [matTooltipDisabled]="!reachedMaxUsers">
+              Invite User
+            </button>
+          }
 
       @if (createAdminUser) {
         <button type="button" (click)="newAdminUser = true;"
@@ -204,8 +207,9 @@
 
 
         @if (invitations && invitations.length) {
-          <div class="bg-white">
-            <h2 class="text-2xl font-bold text-gray-900 font-heading mb-2 px-4 ">Active Invitations</h2>
+            <hr class="border-5 border-gray-100">
+          <div class="mt-5 bg-white">
+            <h2 class="text-2xl font-bold text-gray-900 font-heading mb-3 px-4 ">Active Invitations</h2>
             <table class="min-w-full border-separate bg-white" style="border-spacing: 0">
               <thead class="bg-gray-100">
                 <tr>
