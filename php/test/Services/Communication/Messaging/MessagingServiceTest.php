@@ -891,7 +891,7 @@ class MessagingServiceTest extends TestBase {
     /**
      * @throws Exception
      */
-    public function testMessagesCannotBeSavedWithoutAThreadId() {
+    public function testMessagesCannotBeSavedWithoutAValidThreadId() {
 
         try {
             $this->messagingService->saveMessage(
@@ -1083,7 +1083,7 @@ class MessagingServiceTest extends TestBase {
             $this->fail("Exception should have been thrown");
         }
         catch (Exception $e) {
-            $this->assertEquals("User (ID: {$userId}) does not have a personal encryption key", $e->getMessage());
+            $this->assertEquals("User (ID: $userId) does not have a personal encryption key", $e->getMessage());
         }
 
         // check that no message was saved
@@ -1264,7 +1264,7 @@ class MessagingServiceTest extends TestBase {
         }
 
         try {
-            $messagesGet1User2 = $this->messagingService->getAllMessagesAndReactionsFromThread(
+            $this->messagingService->getAllMessagesAndReactionsFromThread(
                 threadId: $this->messageThreadIds[0],
                 userId: $this->users[1]->getId(),
                 offset: -1,
@@ -1353,7 +1353,7 @@ class MessagingServiceTest extends TestBase {
         }
         catch (Exception $e) {
             $this->assertEquals(
-                "User (ID: {$userId}) does not have a personal encryption key.",
+                "User (ID: $userId) does not have a personal encryption key.",
                 $e->getMessage()
             );
         }
@@ -1545,7 +1545,7 @@ class MessagingServiceTest extends TestBase {
         }
         catch (Exception $e) {
             $this->assertEquals(
-                "User (ID: {$userId}) does not have a personal encryption key.",
+                "User (ID: $userId) does not have a personal encryption key.",
                 $e->getMessage()
             );
         }
@@ -2258,7 +2258,7 @@ class MessagingServiceTest extends TestBase {
         $messageReactions = MessageReaction::filter(
             "WHERE message_id = 99"
         );
-        $this->assertEquals(0, count($messageReactions));
+        $this->assertCount(0, $messageReactions);
     }
 
     /**
@@ -2726,7 +2726,7 @@ class MessagingServiceTest extends TestBase {
             $this->fail("Exception not thrown when editing message");
         }
         catch (Exception $e) {
-            $this->assertEquals("User (ID: {$this->users[1]->getId()}) is not the sender of the message (ID: {$messageId})."
+            $this->assertEquals("User (ID: {$this->users[1]->getId()}) is not the sender of the message (ID: $messageId)."
                 . " Only the sender can edit a message.", $e->getMessage());
         }
 

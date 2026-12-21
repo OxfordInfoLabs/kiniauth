@@ -25,7 +25,7 @@ class Messaging {
      * @return void
      * @throws Exception
      */
-    public function newMessage($messageSummary): void {
+    public function newMessage(MessageSummary $messageSummary): void {
         $this->messagingService->saveMessage(
             messageSummary: $messageSummary
         );
@@ -42,11 +42,17 @@ class Messaging {
      * @returns void
      * @throws Exception
      */
-    public function editMessage($threadId, $messageId, $newMessage, $userId = User::LOGGED_IN_USER,): void {
+    public function editMessage(
+        int $threadId,
+        int $messageId,
+        string $newMessage,
+        $userId = User::LOGGED_IN_USER
+    ): void {
         $this->messagingService->editMessage(
             threadId: $threadId,
             messageId: $messageId,
-            newMessage: $newMessage
+            newMessage: $newMessage,
+            userId: $userId
         );
     }
 
@@ -60,7 +66,7 @@ class Messaging {
      * @returns void
      * @throws Exception
      */
-    public function markMessageRead($threadId, $messageId, $userId = User::LOGGED_IN_USER): void {
+    public function markMessageRead(int $threadId, int $messageId, $userId = User::LOGGED_IN_USER): void {
         $this->messagingService->markMessageRead(
             threadId: $threadId,
             messageId: $messageId,
@@ -77,7 +83,7 @@ class Messaging {
      * @return MessageSummary
      * @throws Exception
      */
-    public function getLatestMessageByThread($threadId, $userId = User::LOGGED_IN_USER): MessageSummary {
+    public function getLatestMessageByThread(int $threadId, $userId = User::LOGGED_IN_USER): MessageSummary {
         return $this->messagingService->getLatestMessageFromThread(
             threadId: $threadId,
             userId: $userId
@@ -96,10 +102,10 @@ class Messaging {
      * @throws Exception
      */
     public function getAllMessagesByThread(
-        $threadId,
+        int $threadId,
         $userId = User::LOGGED_IN_USER,
-        $limit = 50,
-        $offset = 0
+        int $limit = 50,
+        int $offset = 0
     ): array {
         return $this->messagingService->getAllMessagesAndReactionsFromThread(
             threadId: $threadId,
@@ -119,7 +125,7 @@ class Messaging {
      * @void
      * @throws Exception
      */
-    public function deleteMessageForUser($threadId, $messageId, $userId = User::LOGGED_IN_USER): void {
+    public function deleteMessageForUser(int $threadId, int $messageId, $userId = User::LOGGED_IN_USER): void {
         $this->messagingService->deleteMessageForUser(
             threadId: $threadId,
             messageId: $messageId,
@@ -137,7 +143,7 @@ class Messaging {
      * @void
      * @throws Exception
      */
-    public function deleteMessageForAll($threadId, $messageId, $userId = User::LOGGED_IN_USER): void {
+    public function deleteMessageForAll(int $threadId, int $messageId, $userId = User::LOGGED_IN_USER): void {
         $this->messagingService->deleteMessageForAllUsers(
             threadId: $threadId,
             messageId: $messageId,
@@ -153,7 +159,7 @@ class Messaging {
      * @return void
      * @throws Exception
      */
-    public function saveMessageReaction($messageReactionSummary): void {
+    public function saveMessageReaction(MessageReactionSummary $messageReactionSummary): void {
         $this->messagingService->saveMessageReaction(
             messageReactionSummary: $messageReactionSummary
         );
@@ -169,7 +175,7 @@ class Messaging {
      * @return void
      * @throws Exception
      */
-    public function deleteMessageReaction($threadId, $messageId, $userId = User::LOGGED_IN_USER): void {
+    public function deleteMessageReaction(int $threadId, int $messageId, $userId = User::LOGGED_IN_USER): void {
         $this->messagingService->deleteMessageReaction(
             threadId: $threadId,
             messageId: $messageId,
@@ -183,8 +189,9 @@ class Messaging {
      * @param MessageThreadSummary $threadSummary
      *
      * @return int
+     * @throws Exception
      */
-    public function newMessageThread($threadSummary): int {
+    public function newMessageThread(MessageThreadSummary $threadSummary): int {
         return $this->messagingService->saveMessageThread(
             messageThreadSummary: $threadSummary
         );
@@ -197,7 +204,7 @@ class Messaging {
      *
      * @return array
      */
-    public function getAllMessageThreadsByUserId($messageThreadUserId): array {
+    public function getAllMessageThreadsByUserId(int $messageThreadUserId): array {
         return $this->messagingService->getAllMessageThreadsByUserId(
             messageThreadUserId: $messageThreadUserId
         );
@@ -210,7 +217,7 @@ class Messaging {
      *
      * @return array
      */
-    public function getAllMessageThreadsByAccountId($messageThreadAccountId): array {
+    public function getAllMessageThreadsByAccountId(int $messageThreadAccountId): array {
         return $this->messagingService->getAllMessageThreadsByAccountId(
             messageThreadAccountId: $messageThreadAccountId
         );
@@ -223,7 +230,7 @@ class Messaging {
      *
      * @return array
      */
-    public function getAllMessageThreadsByGroupId($messageThreadGroupId): array {
+    public function getAllMessageThreadsByGroupId(int $messageThreadGroupId): array {
         return $this->messagingService->getAllMessageThreadsByGroupId(
             messageThreadGroupId: $messageThreadGroupId
         );
@@ -236,7 +243,7 @@ class Messaging {
      *
      * @return void
      */
-    public function deleteMessageThread($messageThreadId): void {
+    public function deleteMessageThread(int $messageThreadId): void {
         $this->messagingService->deleteMessageThread(
             messageThreadId: $messageThreadId
         );

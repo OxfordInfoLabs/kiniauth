@@ -5,6 +5,24 @@ namespace Kiniauth\Services\Communication\Messaging;
 
 
 use Exception;
+use Kiniauth\Exception\Communication\Messaging\EmptyMessageException;
+use Kiniauth\Exception\Communication\Messaging\EmptyMessageReactionException;
+use Kiniauth\Exception\Communication\Messaging\InvalidEncryptedMessageException;
+use Kiniauth\Exception\Communication\Messaging\InvalidMessagePaginationException;
+use Kiniauth\Exception\Communication\Messaging\InvalidMessageThreadException;
+use Kiniauth\Exception\Communication\Messaging\MessageDecryptionException;
+use Kiniauth\Exception\Communication\Messaging\MessageNotFoundException;
+use Kiniauth\Exception\Communication\Messaging\MessageSenderMismatchException;
+use Kiniauth\Exception\Communication\Messaging\MessageSenderNotInRecipientScopeException;
+use Kiniauth\Exception\Communication\Messaging\MessageThreadConsistencyException;
+use Kiniauth\Exception\Communication\Messaging\MessageThreadIdRequiredException;
+use Kiniauth\Exception\Communication\Messaging\MessageThreadNotFoundException;
+use Kiniauth\Exception\Communication\Messaging\MessagingUserNotFoundException;
+use Kiniauth\Exception\Communication\Messaging\MissingPersonalEncryptionKeyException;
+use Kiniauth\Exception\Communication\Messaging\NoValidMessageRecipientsException;
+use Kiniauth\Exception\Communication\Messaging\SodiumExtensionRequiredException;
+use Kiniauth\Exception\Communication\Messaging\UserHasNotReactedToMessageException;
+use Kiniauth\Exception\Communication\Messaging\UserNotMessageRecipientException;
 use Kiniauth\Objects\Account\AccountGroupMember;
 use Kiniauth\Objects\Communication\Messaging\Message;
 use Kiniauth\Objects\Communication\Messaging\MessageReaction;
@@ -42,27 +60,27 @@ class MessagingService {
      *
      * @objectInterceptorDisabled
      */
-    public function saveMessage($messageSummary): void {
+    public function saveMessage(MessageSummary $messageSummary): void {
 
         // make sure the message isn't empty
         if (
             $messageSummary->getEncryptedMessage() === null ||
             trim($messageSummary->getEncryptedMessage()) === ''
         ) {
-            throw new Exception("New message cannot be empty");
+            throw new EmptyMessageException();
         }
 
         $threadId = $messageSummary->getMessageThreadId();
 
         if (!$threadId) {
-            throw new Exception("Message thread id is required to save a message");
+            throw new MessageThreadIdRequiredException();
         }
 
         try {
             $messageThread = $this->getMessageThreadSummaryById($threadId);
         }
-        catch (Exception $e) {
-            throw new Exception("Message thread (ID: {$threadId}) cannot be found");
+        catch (Exception) {
+            throw new MessageThreadNotFoundException(threadId: $threadId);
         }
 
         $senderUserId = $messageSummary->getSenderUserId();
@@ -88,7 +106,7 @@ class MessagingService {
         );
 
         if (empty($users)) {
-            throw new Exception("No valid users present for saving message");
+            throw new NoValidMessageRecipientsException();
         }
 
         // we generate a random positive message ID that is not already used in this thread
@@ -105,7 +123,7 @@ class MessagingService {
             $personalEncryptionKey = $user->getPersonalEncryptionKey();
 
             if (!$personalEncryptionKey) {
-                throw new Exception("User (ID: {$user->getId()}) does not have a personal encryption key");
+                throw new MissingPersonalEncryptionKeyException(userId: $user->getId());
             }
 
             $encryptedMessage = $this->encryptMessage(
@@ -220,11 +238,17 @@ class MessagingService {
 
                 // check to see if the sender is in the groups valid users list
                 if (!in_array($senderUserId, $userIds)) {
-                    throw new exception("Sender user (ID: {$senderUserId}) is not a member of the group (ID: {$receiverGroupId})");
+                    throw new MessageSenderNotInRecipientScopeException(
+                        senderUserId: $senderUserId,
+                        receiverGroupId: $receiverGroupId
+                    );
                 }
             }
             else {
-                throw new exception("Sender user (ID: {$senderUserId}) is not a member of the group (ID: {$receiverGroupId})");
+                throw new MessageSenderNotInRecipientScopeException(
+                    senderUserId: $senderUserId,
+                    receiverGroupId: $receiverGroupId
+                );
             }
         }
         elseif ($receiverAccountId) {
@@ -242,7 +266,10 @@ class MessagingService {
 
             // check to see if the sender is in the accounts valid users list
             if (!in_array($senderUserId, $userIds)) {
-                throw new exception("Sender user (ID: {$senderUserId}) is not a member of the account (ID: {$receiverAccountId})");
+                throw new MessageSenderNotInRecipientScopeException(
+                    senderUserId: $senderUserId,
+                    receiverAccountId: $receiverAccountId
+                );
             }
         }
         elseif ($receiverUserId) {
@@ -284,31 +311,41 @@ class MessagingService {
         ?int $receiverAccountId,
         ?int $receiverGroupId,
         MessageThreadSummary $messageThread
-    ):void {
+    ): void {
 
         if (!$receiverUserId && !$receiverAccountId && !$receiverGroupId) {
-            throw new Exception("At least one recipient parameter must be provided.");
+            throw new MessageThreadConsistencyException(
+                message: "At least one recipient parameter must be provided."
+            );
         }
 
         // handling group id based consistency
         if ($messageThread->getMessageThreadGroupId() !== null) {
             if ($messageThread->getMessageThreadGroupId() !== $receiverGroupId) {
-                throw new Exception('Receiver group id does not match thread group id.');
+                throw new MessageThreadConsistencyException(
+                    message: 'Receiver group id does not match thread group id.'
+                );
             }
 
             if (isset($receiverAccountId) || isset($receiverUserId)) {
-                throw new Exception('Incoming group message contains unnecessary account or user data.');
+                throw new MessageThreadConsistencyException(
+                    message: 'Incoming group message contains unnecessary account or user data.'
+                );
             }
         }
 
         // handling account id based consistency
         else if ($messageThread->getMessageThreadAccountId() !== null) {
             if ($messageThread->getMessageThreadAccountId() !== $receiverAccountId) {
-                throw new Exception('Receiver account id does not match thread account id.');
+                throw new MessageThreadConsistencyException(
+                    message: 'Receiver account id does not match thread account id.'
+                );
             }
 
             if (isset($receiverUserId) || isset($receiverGroupId)) {
-                throw new Exception('Incoming account message contains unnecessary user or group data.');
+                throw new MessageThreadConsistencyException(
+                    message: 'Incoming account message contains unnecessary user or group data.'
+                );
             }
         }
 
@@ -316,20 +353,26 @@ class MessagingService {
         // handling user id based consistency
         else if ($messageThread->getMessageThreadUserId1() !== null && $messageThread->getMessageThreadUserId2() !== null) {
             if ($messageThread->getMessageThreadUserId1() !== $senderUserId && $messageThread->getMessageThreadUserId2() !== $senderUserId) {
-                throw new Exception('Sender user id does not match thread user ids.');
+                throw new MessageThreadConsistencyException(
+                    message: 'Sender user id does not match thread user ids.'
+                );
             }
 
             if ($messageThread->getMessageThreadUserId1() !== $receiverUserId && $messageThread->getMessageThreadUserId2() !== $receiverUserId) {
-                throw new Exception('Receiver user id does not match thread user ids.');
+                throw new MessageThreadConsistencyException(
+                    message: 'Receiver user id does not match thread user ids.'
+                );
             }
 
             if (isset($receiverAccountId) || isset($receiverGroupId)) {
-                throw new Exception('Incoming user message contains unnecessary account or group data.');
+                throw new MessageThreadConsistencyException(
+                    message: 'Incoming user message contains unnecessary account or group data.'
+                );
             }
         }
 
         else (
-            throw new Exception("Message thread is malformed")
+            throw new InvalidMessageThreadException()
         );
     }
 
@@ -347,7 +390,7 @@ class MessagingService {
         $applicationSecret = Configuration::readParameter("message.encryption.key");
 
         if (!function_exists('sodium_crypto_aead_xchacha20poly1305_ietf_encrypt')) {
-            throw new Exception('Sodium is required for message encryption.');
+            throw new SodiumExtensionRequiredException();
         }
 
         /*
@@ -392,19 +435,19 @@ class MessagingService {
         $applicationSecret = Configuration::readParameter("message.encryption.key");
 
         if (!function_exists('sodium_crypto_aead_xchacha20poly1305_ietf_decrypt')) {
-            throw new Exception('Sodium is required for message decryption.');
+            throw new SodiumExtensionRequiredException();
         }
 
         $decodedMessage = base64_decode($encryptedMessage, true);
 
         if ($decodedMessage === false) {
-            throw new Exception('Invalid encrypted message format.');
+            throw new InvalidEncryptedMessageException(message: 'Invalid encrypted message format.');
         }
 
         $nonceLength = SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES;
 
         if (strlen($decodedMessage) <= $nonceLength) {
-            throw new Exception('Invalid encrypted message: missing ciphertext.');
+            throw new InvalidEncryptedMessageException(message: 'Invalid encrypted message: missing ciphertext.');
         }
 
         $nonce = substr($decodedMessage, 0, $nonceLength);
@@ -426,9 +469,7 @@ class MessagingService {
         );
 
         if ($decryptedMessage === false) {
-            throw new Exception(
-                'Unable to decrypt message.'
-            );
+            throw new MessageDecryptionException();
         }
 
         return $decryptedMessage;
@@ -454,7 +495,7 @@ class MessagingService {
 
         // make sure the message isn't empty
         if (trim($newMessage) === '') {
-            throw new Exception("New message cannot be empty");
+            throw new EmptyMessageException();
         }
 
         // fetch all messages we want to edit
@@ -464,13 +505,12 @@ class MessagingService {
         );
 
         if (empty($messages)) {
-            throw new Exception("Message (ID: {$messageId}) not found in thread (ID: {$threadId}).");
+            throw new MessageNotFoundException(messageId: $messageId, threadId: $threadId);
         }
 
         // only allow the user who sent the message to edit it
         if ($messages[0]->getSenderUserId() !== $userId) {
-            throw new Exception("User (ID: {$userId}) is not the sender of the message (ID: {$messageId})."
-                . " Only the sender can edit a message.");
+            throw new MessageSenderMismatchException(userId: $userId, messageId: $messageId);
         }
 
         $receiverKeys = [];
@@ -486,13 +526,13 @@ class MessagingService {
             );
 
             if (empty($user)) {
-                throw new Exception("User (ID: {$receiverUserId}) not found.");
+                throw new MessagingUserNotFoundException(userId: $receiverUserId);
             }
 
             $personalEncryptionKey = $user[0]->getPersonalEncryptionKey();
 
             if (!$personalEncryptionKey) {
-                throw new Exception("User (ID: {$receiverUserId}) does not have a personal encryption key");
+                throw new MissingPersonalEncryptionKeyException(userId: $receiverUserId);
             }
 
             $receiverKeys[$receiverUserId] = $personalEncryptionKey;
@@ -537,8 +577,11 @@ class MessagingService {
         );
 
         if (empty($message)) {
-            throw new Exception("Message (ID: {$messageId}) not found for user (ID: {$userId}) ".
-                "in thread (ID: {$threadId}).");
+            throw new MessageNotFoundException(
+                messageId: $messageId,
+                threadId: $threadId,
+                userId: $userId
+            );
         }
 
         $message[0]->setMessageRead(true);
@@ -567,11 +610,11 @@ class MessagingService {
 
         // validate limit and offset
         if ($limit < 1) {
-            throw new Exception("Limit must be greater than zero.");
+            throw new InvalidMessagePaginationException(message: "Limit must be greater than zero.");
         }
 
         if ($offset < 0) {
-            throw new Exception("Offset cannot be negative.");
+            throw new InvalidMessagePaginationException(message: "Offset cannot be negative.");
         }
 
         // check that the user is active
@@ -581,12 +624,12 @@ class MessagingService {
         );
 
         if (empty($user)) {
-            throw new Exception("User (ID: {$userId}) not found in user table.");
+            throw new MessagingUserNotFoundException(userId: $userId);
         }
 
         // make sure the user has a personal encryption key
         if ($user[0]->getPersonalEncryptionKey() === null) {
-            throw new Exception("User (ID: {$userId}) does not have a personal encryption key.");
+            throw new MissingPersonalEncryptionKeyException(userId: $userId);
         }
 
         // search for all messages in the thread
@@ -662,10 +705,10 @@ class MessagingService {
      * @param int $threadId
      * @param int $userId
      *
-     * @returns MessageSummary
+     * @return MessageSummary|null
      * @throws Exception
      */
-    public function getLatestMessageFromThread($threadId, $userId = User::LOGGED_IN_USER): ?MessageSummary {
+    public function getLatestMessageFromThread(int $threadId, $userId = User::LOGGED_IN_USER): ?MessageSummary {
 
         // check that the user is active
         $user = User::filter(
@@ -674,12 +717,12 @@ class MessagingService {
         );
 
         if (empty($user)) {
-            throw new Exception("User (ID: {$userId}) not found in user table.");
+            throw new MessagingUserNotFoundException(userId:$userId);
         }
 
         // make sure the user has a personal encryption key
         if ($user[0]->getPersonalEncryptionKey() === null) {
-            throw new Exception("User (ID: {$userId}) does not have a personal encryption key.");
+            throw new MissingPersonalEncryptionKeyException(userId: $userId);
         }
 
         // search for the latest message in the thread
@@ -719,15 +762,18 @@ class MessagingService {
      * @return void
      * @throws Exception
      */
-    public function deleteMessageForUser($threadId, $messageId, $userId = User::LOGGED_IN_USER): void {
+    public function deleteMessageForUser(int $threadId, int $messageId, $userId = User::LOGGED_IN_USER): void {
         $messages = Message::filter(
             "WHERE messageThreadId = ? AND messageId = ? AND receiverUserId = ?",
             [$threadId, $messageId, $userId]
         );
 
         if (empty($messages)) {
-            throw new Exception("Message (ID: {$messageId}) not found in thread (ID: {$threadId})" .
-            " for user (ID: {$userId})");
+            throw new MessageNotFoundException(
+                messageId: $messageId,
+                threadId: $threadId,
+                userId: $userId
+            );
         }
 
         foreach ($messages as $message) {
@@ -748,19 +794,19 @@ class MessagingService {
      * @return void
      * @throws Exception
      */
-    public function deleteMessageForAllUsers($threadId, $messageId, $userId = User::LOGGED_IN_USER): void {
+    public function deleteMessageForAllUsers(int $threadId, int $messageId, $userId = User::LOGGED_IN_USER): void {
         $messages = Message::filter(
             "WHERE messageThreadId = ? AND messageId = ?",
             [$threadId, $messageId]
         );
 
         if (empty($messages)) {
-            throw new Exception("Message (ID: {$messageId}) not found in thread (ID: {$threadId})");
+            throw new MessageNotFoundException(messageId: $messageId, threadId: $threadId);
         }
 
         // only the sender of the message can delete the message for all users
         if ($messages[0]->getSenderUserId() !== $userId) {
-            throw new Exception("Only the sender of the message can delete the message for everyone");
+            throw new MessageSenderMismatchException(userId: $userId, messageId: $messageId);
         }
 
         foreach ($messages as $message) {
@@ -790,7 +836,7 @@ class MessagingService {
         $userName = $messageReactionSummary->getSenderUserName();
 
         if (trim($reaction) === "" || $reaction === null) {
-            throw new Exception("Reaction cannot be empty");
+            throw new EmptyMessageReactionException();
         }
 
         // get all the messages
@@ -800,7 +846,7 @@ class MessagingService {
         );
 
         if (empty($messages)) {
-            throw new Exception("Message (ID: {$messageId}) not found in thread (ID: {$threadId})");
+            throw new MessageNotFoundException(messageId: $messageId, threadId: $threadId);
         }
 
         // verify that the user is a recipient of the message
@@ -810,8 +856,10 @@ class MessagingService {
         ));
 
         if (empty($userMessage)) {
-            throw new Exception("User (ID: {$userId}) is not a recipient of message " .
-                "(ID: {$messageId}) in thread (ID: {$threadId})"
+            throw new UserNotMessageRecipientException(
+                messageId: $messageId,
+                threadId: $threadId,
+                userId: $userId
             );
         }
 
@@ -864,8 +912,10 @@ class MessagingService {
         );
 
         if (empty($messages)) {
-            throw new Exception("User (ID: {$userId}) is not a recipient of message " .
-                "(ID: {$messageId}) in thread (ID: {$threadId})"
+            throw new UserNotMessageRecipientException(
+                messageId: $messageId,
+                threadId: $threadId,
+                userId: $userId
             );
         }
 
@@ -876,8 +926,10 @@ class MessagingService {
         );
 
         if (empty($reactions)) {
-            throw new Exception("User (ID: {$userId}) has not reacted to message " .
-                "(ID: {$messageId}) in thread (ID: {$threadId})"
+            throw new UserHasNotReactedToMessageException(
+                messageId: $messageId,
+                threadId: $threadId,
+                userId: $userId
             );
         }
 
@@ -896,7 +948,7 @@ class MessagingService {
      *
      * @return MessageThreadSummary
      */
-    public function getMessageThreadSummaryById($messageThreadId): MessageThreadSummary {
+    public function getMessageThreadSummaryById(int $messageThreadId): MessageThreadSummary {
         return MessageThread::fetch($messageThreadId)->returnSummary();
     }
 
@@ -907,7 +959,7 @@ class MessagingService {
      *
      * @return array
      */
-    public function getAllMessageThreadsByUserId($messageThreadUserId): array {
+    public function getAllMessageThreadsByUserId(int $messageThreadUserId): array {
 
         $query = "WHERE messageThreadUserId1 = ? OR messageThreadUserId2 = ?";
 
@@ -921,7 +973,7 @@ class MessagingService {
      *
      * @return array
      */
-    public function getAllMessageThreadsByAccountId($messageThreadAccountId): array {
+    public function getAllMessageThreadsByAccountId(int $messageThreadAccountId): array {
 
         $query = "WHERE messageThreadAccountId = ?";
 
@@ -935,7 +987,7 @@ class MessagingService {
      *
      * @return array
      */
-    public function getAllMessageThreadsByGroupId($messageThreadGroupId): array {
+    public function getAllMessageThreadsByGroupId(int $messageThreadGroupId): array {
 
         $query = "WHERE messageThreadGroupId = ?";
 
@@ -951,7 +1003,7 @@ class MessagingService {
      * @return int
      * @throws Exception
      */
-    public function saveMessageThread($messageThreadSummary): int {
+    public function saveMessageThread(MessageThreadSummary $messageThreadSummary): int {
 
         $messageThreadUserId1 = $messageThreadSummary->getMessageThreadUserId1();
         $messageThreadUserId2 = $messageThreadSummary->getMessageThreadUserId2();
@@ -964,7 +1016,7 @@ class MessagingService {
         $isGroupBased = !$messageThreadUserId1 && !$messageThreadUserId2 && !$messageThreadAccountId && $messageThreadGroupId;
 
         if (!$isUserToUser && !$isAccountBased && !$isGroupBased) {
-            throw new Exception("Message thread must be either user-2-user, account based, or group based.");
+            throw new InvalidMessageThreadException();
         }
 
         $messageThread = new MessageThread($messageThreadSummary);
@@ -980,7 +1032,7 @@ class MessagingService {
      *
      * @return void
      */
-    public function deleteMessageThread($messageThreadId): void {
+    public function deleteMessageThread(int $messageThreadId): void {
         $messageThreadSummary = $this->getMessageThreadSummaryById($messageThreadId);
         $messageThreadSummary->remove();
     }

@@ -54,18 +54,18 @@ class MessageThreadSummary extends ActiveRecord {
     /**
      * MessageSummary constructor.
      *
-     * @param int       $messageThreadUserId1
-     * @param int       $messageThreadUserId2
-     * @param int       $messageThreadAccountId
-     * @param int       $messageThreadGroupId
-     * @param int       $id
+     * @param int|null $messageThreadUserId1
+     * @param int|null $messageThreadUserId2
+     * @param int|null $messageThreadAccountId
+     * @param int|null $messageThreadGroupId
+     * @param int|null $id
      */
     public function __construct(
-        $messageThreadUserId1 = null,
-        $messageThreadUserId2 = null,
-        $messageThreadAccountId = null,
-        $messageThreadGroupId = null,
-        $id = null
+        ?int $messageThreadUserId1 = null,
+        ?int $messageThreadUserId2 = null,
+        ?int $messageThreadAccountId = null,
+        ?int $messageThreadGroupId = null,
+        ?int $id = null
     ) {
         $this->messageThreadUserId1 = $messageThreadUserId1;
         $this->messageThreadUserId2 = $messageThreadUserId2;
