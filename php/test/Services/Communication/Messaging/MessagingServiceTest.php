@@ -4,6 +4,22 @@ namespace Kiniauth\Test\Services\Communication\Messaging;
 
 
 use Exception;
+use Kiniauth\Exception\Communication\Messaging\EmptyMessageException;
+use Kiniauth\Exception\Communication\Messaging\EmptyMessageReactionException;
+use Kiniauth\Exception\Communication\Messaging\InvalidEncryptedMessageException;
+use Kiniauth\Exception\Communication\Messaging\InvalidMessagePaginationException;
+use Kiniauth\Exception\Communication\Messaging\InvalidMessageThreadException;
+use Kiniauth\Exception\Communication\Messaging\MessageNotFoundException;
+use Kiniauth\Exception\Communication\Messaging\MessageSenderMismatchException;
+use Kiniauth\Exception\Communication\Messaging\MessageSenderNotInRecipientScopeException;
+use Kiniauth\Exception\Communication\Messaging\MessageThreadConsistencyException;
+use Kiniauth\Exception\Communication\Messaging\MessageThreadIdRequiredException;
+use Kiniauth\Exception\Communication\Messaging\MessageThreadNotFoundException;
+use Kiniauth\Exception\Communication\Messaging\MessagingUserNotFoundException;
+use Kiniauth\Exception\Communication\Messaging\MissingPersonalEncryptionKeyException;
+use Kiniauth\Exception\Communication\Messaging\NoValidMessageRecipientsException;
+use Kiniauth\Exception\Communication\Messaging\UserHasNotReactedToMessageException;
+use Kiniauth\Exception\Communication\Messaging\UserNotMessageRecipientException;
 use Kiniauth\Objects\Account\AccountGroupMember;
 use Kiniauth\Objects\Communication\Messaging\Message;
 use Kiniauth\Objects\Communication\Messaging\MessageReaction;
@@ -374,8 +390,11 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception was not thrown");
         }
-        catch (Exception $e) {
-            $this->assertEquals("Sender user (ID: {$this->users[0]->getId()}) is not a member of the group (ID: 100)", $e->getMessage());
+        catch (MessageSenderNotInRecipientScopeException $e) {
+            $this->assertEquals(
+                "Sender user (ID: {$this->users[0]->getId()}) is not a member of the group (ID: 100).",
+                $e->getMessage()
+            );
         }
 
         // check that no message was saved
@@ -409,7 +428,7 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception was not thrown");
         }
-        catch (Exception $e){
+        catch (MessageThreadConsistencyException $e){
             $this->assertEquals("Sender user id does not match thread user ids.", $e->getMessage());
         }
 
@@ -444,7 +463,7 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception was not thrown");
         }
-        catch (Exception $e) {
+        catch (MessageThreadConsistencyException $e) {
             $this->assertEquals("Receiver user id does not match thread user ids.", $e->getMessage());
         }
 
@@ -479,7 +498,7 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception was not thrown");
         }
-        catch (Exception $e) {
+        catch (MessageThreadConsistencyException $e) {
             $this->assertEquals("Receiver group id does not match thread group id.", $e->getMessage());
         }
 
@@ -514,7 +533,7 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception was not thrown");
         }
-        catch (Exception $e) {
+        catch (MessageThreadConsistencyException $e) {
             $this->assertEquals("Receiver account id does not match thread account id.", $e->getMessage());
         }
 
@@ -549,7 +568,7 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception was not thrown");
         }
-        catch (Exception $e) {
+        catch (MessageThreadConsistencyException $e) {
             $this->assertEquals(
                 "Incoming user message contains unnecessary account or group data.",
                 $e->getMessage()
@@ -587,7 +606,7 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception was not thrown");
         }
-        catch (Exception $e) {
+        catch (MessageThreadConsistencyException $e) {
             $this->assertEquals("Receiver account id does not match thread account id.", $e->getMessage());
         }
 
@@ -622,7 +641,7 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception was not thrown");
         }
-        catch (Exception $e) {
+        catch (MessageThreadConsistencyException $e) {
             $this->assertEquals("Receiver group id does not match thread group id.", $e->getMessage());
         }
 
@@ -657,7 +676,7 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception was not thrown");
         }
-        catch (Exception $e) {
+        catch (MessageThreadConsistencyException $e) {
             $this->assertEquals("Receiver user id does not match thread user ids.", $e->getMessage());
         }
 
@@ -692,7 +711,7 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception was not thrown");
         }
-        catch (Exception $e) {
+        catch (MessageThreadConsistencyException $e) {
             $this->assertEquals(
                 "Incoming account message contains unnecessary user or group data.",
                 $e->getMessage()
@@ -730,7 +749,7 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception was not thrown");
         }
-        catch (Exception $e) {
+        catch (MessageThreadConsistencyException $e) {
             $this->assertEquals("Receiver group id does not match thread group id.", $e->getMessage());
         }
 
@@ -765,7 +784,7 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception was not thrown");
         }
-        catch (Exception $e) {
+        catch (MessageThreadConsistencyException $e) {
             $this->assertEquals("Receiver user id does not match thread user ids.", $e->getMessage());
         }
 
@@ -800,7 +819,7 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception was not thrown");
         }
-        catch (Exception $e) {
+        catch (MessageThreadConsistencyException $e) {
             $this->assertEquals("Receiver account id does not match thread account id.", $e->getMessage());
         }
 
@@ -835,7 +854,7 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception was not thrown");
         }
-        catch (Exception $e) {
+        catch (MessageThreadConsistencyException $e) {
             $this->assertEquals(
                 "Incoming group message contains unnecessary account or user data.",
                 $e->getMessage()
@@ -872,11 +891,8 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Exception should have been thrown");
         }
-        catch (Exception $e) {
-            $this->assertEquals(
-                "New message cannot be empty",
-                $e->getMessage()
-            );
+        catch (EmptyMessageException) {
+            $this->assertTrue(true);
         }
 
         // check that no message was saved
@@ -909,8 +925,8 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Exception should have been thrown");
         }
-        catch (Exception $e) {
-            $this->assertEquals("Message thread id is required to save a message", $e->getMessage());
+        catch (MessageThreadIdRequiredException) {
+            $this->assertTrue(true);
         }
 
         // check that no message was saved
@@ -942,11 +958,8 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Exception should have been thrown");
         }
-        catch (Exception $e) {
-            $this->assertEquals(
-                "Message thread (ID: 99) cannot be found",
-                $e->getMessage()
-            );
+        catch (MessageThreadNotFoundException) {
+            $this->assertTrue(true);
         }
 
         // check that no message was saved
@@ -979,7 +992,7 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Exception should have been thrown");
         }
-        catch (Exception $e) {
+        catch (MessageThreadConsistencyException $e) {
             $this->assertEquals("At least one recipient parameter must be provided.", $e->getMessage());
         }
 
@@ -1024,8 +1037,8 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Exception should have been thrown");
         }
-        catch (Exception $e) {
-            $this->assertEquals("No valid users present for saving message", $e->getMessage());
+        catch (NoValidMessageRecipientsException) {
+            $this->assertTrue(true);
         }
 
         // check that no message was saved
@@ -1082,8 +1095,11 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Exception should have been thrown");
         }
-        catch (Exception $e) {
-            $this->assertEquals("User (ID: $userId) does not have a personal encryption key", $e->getMessage());
+        catch (MissingPersonalEncryptionKeyException $e) {
+            $this->assertEquals(
+                "User (ID: $userId) does not have a personal encryption key.",
+                $e->getMessage()
+            );
         }
 
         // check that no message was saved
@@ -1259,7 +1275,7 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Exception should have been thrown");
         }
-        catch (Exception $e) {
+        catch (InvalidMessagePaginationException $e) {
             $this->assertEquals("Limit must be greater than zero.", $e->getMessage());
         }
 
@@ -1271,7 +1287,7 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Exception should have been thrown");
         }
-        catch (Exception $e) {
+        catch (InvalidMessagePaginationException $e) {
             $this->assertEquals("Offset cannot be negative.", $e->getMessage());
         }
 
@@ -1290,9 +1306,9 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail();
         }
-        catch (Exception $e) {
+        catch (MessagingUserNotFoundException $e) {
             $this->assertEquals(
-                "User (ID: 99) not found in user table.",
+                "User (ID: 99) not found.",
                 $e->getMessage()
             );
         }
@@ -1351,7 +1367,7 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail();
         }
-        catch (Exception $e) {
+        catch (MissingPersonalEncryptionKeyException $e) {
             $this->assertEquals(
                 "User (ID: $userId) does not have a personal encryption key.",
                 $e->getMessage()
@@ -1384,7 +1400,6 @@ class MessagingServiceTest extends TestBase {
 
         $this->assertCount(0, $messagesGetUser1);
         $this->assertCount(0, $messagesGetUser2);
-
     }
 
     /**
@@ -1482,13 +1497,12 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail();
         }
-        catch (Exception $e) {
+        catch (MessagingUserNotFoundException $e) {
             $this->assertEquals(
-                "User (ID: 99) not found in user table.",
+                "User (ID: 99) not found.",
                 $e->getMessage()
             );
         }
-
     }
 
     /**
@@ -1543,7 +1557,7 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail();
         }
-        catch (Exception $e) {
+        catch (MissingPersonalEncryptionKeyException $e) {
             $this->assertEquals(
                 "User (ID: $userId) does not have a personal encryption key.",
                 $e->getMessage()
@@ -1664,7 +1678,7 @@ class MessagingServiceTest extends TestBase {
     /**
      * @throws Exception
      */
-    public function testMessageWithMalformedCiphertextComplainsOnRetrieval() {
+    public function testMessageWithMalformedCiphertextThrowsExceptionOnRetrieval() {
 
         $this->messagingService->savemessage(
             new MessageSummary(
@@ -1689,7 +1703,7 @@ class MessagingServiceTest extends TestBase {
         $createdMessage[0]->setEncryptedMessage("%%%not-valid-base64%%%");
         $createdMessage[0]->save();
 
-        $this->expectException(Exception::class);
+        $this->expectException(InvalidEncryptedMessageException::class);
         $this->expectExceptionMessage("Invalid encrypted message format.");
 
         // attempt to decrypt the message
@@ -1697,8 +1711,6 @@ class MessagingServiceTest extends TestBase {
             threadId: $this->messageThreadIds[0],
             userId: $this->users[0]->getId()
         )->getEncryptedMessage();
-
-        $this->fail("Exception should have been thrown");
     }
 
     /**
@@ -2250,8 +2262,11 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception not thrown");
         }
-        catch (Exception $e) {
-            $this->assertEquals("Message (ID: 99) not found in thread (ID: {$this->messageThreadIds[1]})", $e->getMessage());
+        catch (MessageNotFoundException $e) {
+            $this->assertEquals(
+                "Message (ID: 99) not found in thread (ID: {$this->messageThreadIds[1]}).",
+                $e->getMessage()
+            );
         }
 
         // check to see than no message reaction was created
@@ -2299,8 +2314,8 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception not thrown");
         }
-        catch (Exception $e) {
-            $this->assertEquals("Reaction cannot be empty", $e->getMessage());
+        catch (EmptyMessageReactionException) {
+            $this->assertTrue(true);
         }
 
         try {
@@ -2316,8 +2331,8 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception not thrown");
         }
-        catch (Exception $e) {
-            $this->assertEquals("Reaction cannot be empty", $e->getMessage());
+        catch (EmptyMessageReactionException) {
+            $this->assertTrue(true);
         }
 
         // make sure no message reactions were created
@@ -2365,10 +2380,10 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception not thrown");
         }
-        catch (Exception $e) {
+        catch (UserNotMessageRecipientException $e) {
             $this->assertEquals(
                 "User (ID: 99) is not a recipient of message " .
-                "(ID: {$senderMessages->getMessageId()}) in thread (ID: {$senderMessages->getMessageThreadId()})",
+                "(ID: {$senderMessages->getMessageId()}) in thread (ID: {$senderMessages->getMessageThreadId()}).",
                 $e->getMessage()
             );
         }
@@ -2415,10 +2430,10 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception was not thrown");
         }
-        catch (Exception $e) {
+        catch (UserHasNotReactedToMessageException $e) {
             $this->assertEquals(
                 "User (ID: {$this->users[0]->getId()}) has not reacted to message " .
-                "(ID: {$senderMessages->getMessageId()}) in thread (ID: {$senderMessages->getMessageThreadId()})",
+                "(ID: {$senderMessages->getMessageId()}) in thread (ID: {$senderMessages->getMessageThreadId()}).",
                 $e->getMessage()
             );
         }
@@ -2670,8 +2685,8 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Exception not thrown when editing message");
         }
-        catch (Exception $e) {
-            $this->assertEquals("New message cannot be empty", $e->getMessage());
+        catch (EmptyMessageException) {
+            $this->assertTrue(true);
         }
 
         // check to see that the message was unedited
@@ -2725,9 +2740,11 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Exception not thrown when editing message");
         }
-        catch (Exception $e) {
-            $this->assertEquals("User (ID: {$this->users[1]->getId()}) is not the sender of the message (ID: $messageId)."
-                . " Only the sender can edit a message.", $e->getMessage());
+        catch (MessageSenderMismatchException $e) {
+            $this->assertEquals(
+                "Access denied: User (ID: {$this->users[1]->getId()}) is not the sender of the message (ID: $messageId)."
+                ,$e->getMessage()
+            );
         }
 
         // check to see that the message was unedited
@@ -2750,7 +2767,7 @@ class MessagingServiceTest extends TestBase {
      */
     public function testNonExistentMessagesCannotBeEdited() {
 
-        $this->expectException(Exception::class);
+        $this->expectException(MessageNotFoundException::class);
         $this->expectExceptionMessage("Message (ID: 99) not found in thread (ID: {$this->messageThreadIds[1]}).");
 
         // edit the message to something new
@@ -2761,7 +2778,6 @@ class MessagingServiceTest extends TestBase {
             newMessage: "goodbye world!",
             userId: $this->users[1]->getId()
         );
-        $this->fail("Exception not thrown when editing message");
     }
 
     /**
@@ -2802,7 +2818,7 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception not thrown ");
         }
-        catch (Exception $e) {
+        catch (MessagingUserNotFoundException $e) {
             $this->assertEquals(
                 "User (ID: {$this->users[1]->getId()}) not found.",
                 $e->getMessage()
@@ -2870,9 +2886,9 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception not thrown ");
         }
-        catch (Exception $e) {
+        catch (MissingPersonalEncryptionKeyException $e) {
             $this->assertEquals(
-                "User (ID: {$this->users[1]->getId()}) does not have a personal encryption key",
+                "User (ID: {$this->users[1]->getId()}) does not have a personal encryption key.",
                 $e->getMessage()
             );
         }
@@ -3063,9 +3079,9 @@ class MessagingServiceTest extends TestBase {
      */
     public function testCannotMarkNonExistentMessageRead() {
 
-        $this->expectException(Exception::class);
-        $this->expectExceptionMessage("Message (ID: 99) not found for user (ID: {$this->users[1]->getId()}) ".
-            "in thread (ID: {$this->messageThreadIds[0]}).");
+        $this->expectException(MessageNotFoundException::class);
+        $this->expectExceptionMessage("Message (ID: 99) not found in thread (ID: {$this->messageThreadIds[0]}) ".
+            "for user (ID: {$this->users[1]->getId()}).");
 
         // mark the message as read for the receiver user
         $this->messagingService->markMessageRead(
@@ -3132,7 +3148,7 @@ class MessagingServiceTest extends TestBase {
      */
     public function testCannotDeleteANonExistentMessageFromTheMessageTableForAUser() {
 
-        $this->expectException(Exception::class);
+        $this->expectException(MessageNotFoundException::class);
         $this->expectExceptionMessage("Message (ID: 99) not found in thread (ID: {$this->messageThreadIds[0]})" .
             " for user (ID: {$this->users[0]->getId()})");
 
@@ -3196,7 +3212,7 @@ class MessagingServiceTest extends TestBase {
      */
     public function testCannotDeleteANonExistentMessageFromTheMessageTableForAllUsers() {
 
-        $this->expectException(Exception::class);
+        $this->expectException(MessageNotFoundException::class);
         $this->expectExceptionMessage("Message (ID: 99) not found in thread (ID: {$this->messageThreadIds[0]})");
 
         // delete the non-existent message
@@ -3232,8 +3248,10 @@ class MessagingServiceTest extends TestBase {
             userId: $this->users[0]->getId()
         );
 
-        $this->expectException(Exception::class);
-        $this->expectExceptionMessage("Only the sender of the message can delete the message for everyone");
+        $this->expectException(MessageSenderMismatchException::class);
+        $this->expectExceptionMessage(
+            "Access denied: User (ID: {$this->users[1]->getId()}) is not the sender of the message (ID: {$messageRow->getMessageId()})"
+        );
 
         // try to delete the message by the receiver user
         $this->messagingService->deleteMessageForAllUsers(
@@ -3271,6 +3289,9 @@ class MessagingServiceTest extends TestBase {
         $this->assertEquals(null, $messageThreadGet->getMessageThreadGroupId());
     }
 
+    /**
+     * @throws Exception
+     */
     public function testCannotSaveInvalidMessageThreadWithNoTargets() {
 
         try {
@@ -3284,11 +3305,8 @@ class MessagingServiceTest extends TestBase {
             );
             $this->fail("Expected exception was not thrown");
         }
-        catch (Exception $e) {
-            $this->assertEquals(
-                "Message thread must be either user-2-user, account based, or group based.",
-                $e->getMessage()
-            );
+        catch (InvalidMessageThreadException) {
+            $this->assertTrue(true);
         }
 
         // look to see that the message thread wasn't created
@@ -3302,6 +3320,9 @@ class MessagingServiceTest extends TestBase {
         $this->assertCount(0, $messageThreads);
     }
 
+    /**
+     * @throws Exception
+     */
     public function testCannotSaveInvalidMessageThreadWithOnlyOneUser() {
 
         try {
@@ -3314,11 +3335,8 @@ class MessagingServiceTest extends TestBase {
                 )
             );
         }
-        catch (Exception $e) {
-            $this->assertEquals(
-                "Message thread must be either user-2-user, account based, or group based.",
-                $e->getMessage()
-            );
+        catch (InvalidMessageThreadException) {
+            $this->assertTrue(true);
         }
 
         // look to see that the message thread wasn't created
@@ -3332,6 +3350,9 @@ class MessagingServiceTest extends TestBase {
         $this->assertCount(0, $messageThreads);
     }
 
+    /**
+     * @throws Exception
+     */
     public function testCannotSaveInvalidMessageThreadWithMixtureOfTargets() {
 
         // account and users
@@ -3344,11 +3365,8 @@ class MessagingServiceTest extends TestBase {
                     messageThreadGroupId: null
                 )
             );
-        } catch (Exception $e) {
-            $this->assertEquals(
-                "Message thread must be either user-2-user, account based, or group based.",
-                $e->getMessage()
-            );
+        } catch (InvalidMessageThreadException) {
+            $this->assertTrue(true);
         }
 
         // look to see that the message thread wasn't created
@@ -3371,11 +3389,8 @@ class MessagingServiceTest extends TestBase {
                     messageThreadGroupId: 20
                 )
             );
-        } catch (Exception $e) {
-            $this->assertEquals(
-                "Message thread must be either user-2-user, account based, or group based.",
-                $e->getMessage()
-            );
+        } catch (InvalidMessageThreadException) {
+            $this->assertTrue(true);
         }
 
         // look to see that the message thread wasn't created
@@ -3398,11 +3413,8 @@ class MessagingServiceTest extends TestBase {
                     messageThreadGroupId: 20
                 )
             );
-        } catch (Exception $e) {
-            $this->assertEquals(
-                "Message thread must be either user-2-user, account based, or group based.",
-                $e->getMessage()
-            );
+        } catch (InvalidMessageThreadException) {
+            $this->assertTrue(true);
         }
 
         // look to see that the message thread wasn't created
@@ -3416,6 +3428,9 @@ class MessagingServiceTest extends TestBase {
         $this->assertCount(0, $messageThreads);
     }
 
+    /**
+     * @throws Exception
+     */
     public function testCannotSaveInvalidMessageThreadWithAllTargets() {
 
         try {
@@ -3427,12 +3442,8 @@ class MessagingServiceTest extends TestBase {
                     messageThreadGroupId: 20
                 )
             );
-        }
-        catch (Exception $e) {
-            $this->assertEquals(
-                "Message thread must be either user-2-user, account based, or group based.",
-                $e->getMessage()
-            );
+        } catch (InvalidMessageThreadException) {
+            $this->assertTrue(true);
         }
 
         // look to see that the message thread wasn't created
@@ -3520,6 +3531,7 @@ class MessagingServiceTest extends TestBase {
      * @throws Exception
      */
     public function testCanDeleteAMessageThread() {
+
         $threadId = $this->messagingService->saveMessageThread(
             new MessageThreadSummary(
                 messageThreadUserId1: $this->users[0]->getId(),
@@ -3532,13 +3544,12 @@ class MessagingServiceTest extends TestBase {
         // delete the thread
         $this->messagingService->deleteMessageThread($threadId);
 
-        $this->expectException(ObjectNotFoundException::class);
+        $this->expectException(MessageThreadNotFoundException::class);
         $this->messagingService->getMessageThreadSummaryById($threadId);
-
     }
 
     public function testCannotDeleteANonExistentMessageThread() {
-        $this->expectException(ObjectNotFoundException::class);
+        $this->expectException(MessageThreadNotFoundException::class);
 
         // delete the thread
         $this->messagingService->deleteMessageThread(99);

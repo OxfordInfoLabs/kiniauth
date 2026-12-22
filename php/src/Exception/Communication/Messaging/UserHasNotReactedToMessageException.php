@@ -10,7 +10,7 @@ class UserHasNotReactedToMessageException extends Exception {
 
 
         parent::__construct(
-            "User (ID: $userId) has not reacted to message (ID: $messageId) in thread (ID: $threadId)"
+            "User (ID: $userId) has not reacted to message (ID: $messageId) in thread (ID: $threadId)."
         );
     }
 

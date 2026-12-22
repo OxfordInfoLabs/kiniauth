@@ -11,6 +11,7 @@ use Kiniauth\Exception\Communication\Messaging\InvalidEncryptedMessageException;
 use Kiniauth\Exception\Communication\Messaging\InvalidMessagePaginationException;
 use Kiniauth\Exception\Communication\Messaging\InvalidMessageThreadException;
 use Kiniauth\Exception\Communication\Messaging\MessageDecryptionException;
+use Kiniauth\Exception\Communication\Messaging\MessageEncryptionException;
 use Kiniauth\Exception\Communication\Messaging\MessageNotFoundException;
 use Kiniauth\Exception\Communication\Messaging\MessageSenderMismatchException;
 use Kiniauth\Exception\Communication\Messaging\MessageSenderNotInRecipientScopeException;
@@ -33,6 +34,7 @@ use Kiniauth\Objects\Communication\Messaging\MessageThreadSummary;
 use Kiniauth\Objects\Security\Role;
 use Kiniauth\Objects\Security\User;
 use Kinikit\Core\Configuration\Configuration;
+use Kinikit\Persistence\ORM\Exception\ObjectNotFoundException;
 
 
 /**
@@ -76,12 +78,7 @@ class MessagingService {
             throw new MessageThreadIdRequiredException();
         }
 
-        try {
-            $messageThread = $this->getMessageThreadSummaryById($threadId);
-        }
-        catch (Exception) {
-            throw new MessageThreadNotFoundException(threadId: $threadId);
-        }
+        $messageThread = $this->getMessageThreadSummaryById($threadId);
 
         $senderUserId = $messageSummary->getSenderUserId();
         $receiverUserId = $messageSummary->getReceiverUserId();
@@ -351,14 +348,23 @@ class MessagingService {
 
 
         // handling user id based consistency
-        else if ($messageThread->getMessageThreadUserId1() !== null && $messageThread->getMessageThreadUserId2() !== null) {
-            if ($messageThread->getMessageThreadUserId1() !== $senderUserId && $messageThread->getMessageThreadUserId2() !== $senderUserId) {
+        else if (
+            $messageThread->getMessageThreadUserId1() !== null &&
+            $messageThread->getMessageThreadUserId2() !== null
+        ) {
+            if (
+                $messageThread->getMessageThreadUserId1() !== $senderUserId &&
+                $messageThread->getMessageThreadUserId2() !== $senderUserId
+            ) {
                 throw new MessageThreadConsistencyException(
                     message: 'Sender user id does not match thread user ids.'
                 );
             }
 
-            if ($messageThread->getMessageThreadUserId1() !== $receiverUserId && $messageThread->getMessageThreadUserId2() !== $receiverUserId) {
+            if (
+                $messageThread->getMessageThreadUserId1() !== $receiverUserId &&
+                $messageThread->getMessageThreadUserId2() !== $receiverUserId
+            ) {
                 throw new MessageThreadConsistencyException(
                     message: 'Receiver user id does not match thread user ids.'
                 );
@@ -400,21 +406,25 @@ class MessagingService {
          * - the config application secret key
          */
         $derivedKey = hash_hkdf(
-            'sha256',
-            $personalEncryptionKey,
-            32,
-            'kiniauth-message-encryption',
-            $applicationSecret
+            algo: 'sha256',
+            key: $personalEncryptionKey,
+            length: 32,
+            info: 'kiniauth-message-encryption',
+            salt: $applicationSecret
         );
+
+        if (!$derivedKey) {
+            throw new MessageEncryptionException();
+        }
 
         // every encrypted message needs its own random nonce
         $nonce = random_bytes(SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
 
         $ciphertext = sodium_crypto_aead_xchacha20poly1305_ietf_encrypt(
-            $message,
-            '',
-            $nonce,
-            $derivedKey
+            message: $message,
+            additional_data: '',
+            nonce: $nonce,
+            key: $derivedKey
         );
 
         // Store nonce + ciphertext together because the nonce is required for decryption
@@ -628,7 +638,7 @@ class MessagingService {
         }
 
         // make sure the user has a personal encryption key
-        if ($user[0]->getPersonalEncryptionKey() === null) {
+        if (!$user[0]->getPersonalEncryptionKey()) {
             throw new MissingPersonalEncryptionKeyException(userId: $userId);
         }
 
@@ -721,7 +731,7 @@ class MessagingService {
         }
 
         // make sure the user has a personal encryption key
-        if ($user[0]->getPersonalEncryptionKey() === null) {
+        if (!$user[0]->getPersonalEncryptionKey()) {
             throw new MissingPersonalEncryptionKeyException(userId: $userId);
         }
 
@@ -835,7 +845,7 @@ class MessagingService {
         $userId = $messageReactionSummary->getSenderUserId();
         $userName = $messageReactionSummary->getSenderUserName();
 
-        if (trim($reaction) === "" || $reaction === null) {
+        if ( $reaction === null || trim($reaction) === "") {
             throw new EmptyMessageReactionException();
         }
 
@@ -947,9 +957,16 @@ class MessagingService {
      * @param int $messageThreadId
      *
      * @return MessageThreadSummary
+     * @throws MessageThreadNotFoundException
      */
     public function getMessageThreadSummaryById(int $messageThreadId): MessageThreadSummary {
-        return MessageThread::fetch($messageThreadId)->returnSummary();
+        try{
+            $messageThread = MessageThread::fetch($messageThreadId)->returnSummary();
+        } catch (ObjectNotFoundException) {
+            throw new MessageThreadNotFoundException($messageThreadId);
+        }
+
+        return $messageThread;
     }
 
     /**
@@ -1031,6 +1048,7 @@ class MessagingService {
      * @param int $messageThreadId
      *
      * @return void
+     * @throws MessageThreadNotFoundException
      */
     public function deleteMessageThread(int $messageThreadId): void {
         $messageThreadSummary = $this->getMessageThreadSummaryById($messageThreadId);

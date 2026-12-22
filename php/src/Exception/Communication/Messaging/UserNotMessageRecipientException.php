@@ -10,7 +10,7 @@ class UserNotMessageRecipientException extends Exception {
 
 
         parent::__construct(
-            "User (ID: $userId) is not a recipient of message (ID: $messageId) in thread (ID: $threadId)"
+            "User (ID: $userId) is not a recipient of message (ID: $messageId) in thread (ID: $threadId)."
         );
     }
 
