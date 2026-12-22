@@ -7,6 +7,8 @@ namespace Kiniauth\Objects\Communication\Messaging;
  *
  * @table ka_message_thread
  * @generate
+ *
+ * @interceptor Kiniauth\Objects\Communication\Messaging\MessageThreadInterceptor
  */
 class MessageThread extends MessageThreadSummary{
 

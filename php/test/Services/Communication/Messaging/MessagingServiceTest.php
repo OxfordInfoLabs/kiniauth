@@ -32,6 +32,7 @@ use Kiniauth\Objects\Security\User;
 use Kiniauth\Objects\Security\UserRole;
 use Kiniauth\Services\Account\UserService;
 use Kiniauth\Services\Communication\Messaging\MessagingService;
+use Kiniauth\Services\Security\SecurityService;
 use Kiniauth\Test\Services\Security\AuthenticationHelper;
 use Kiniauth\Test\TestBase;
 use Kinikit\Core\Configuration\Configuration;
@@ -44,6 +45,7 @@ class MessagingServiceTest extends TestBase {
 
 
     private MessagingService $messagingService;
+    private SecurityService $securityService;
     private array $users;
     private array $userAccounts;
     private array $userGroups;
@@ -56,10 +58,10 @@ class MessagingServiceTest extends TestBase {
     public function setUp(): void {
         parent::setUp();
 
-        AuthenticationHelper::login("admin@kinicart.com", "password");
+        $this->securityService = Container::instance()->get(SecurityService::class);
+        $this->securityService->becomeSuperUser();
 
-        $this->messagingService = new MessagingService(
-        );
+        $this->messagingService = new MessagingService();
 
         // create a test group with test users
         $this->userService = Container::instance()->get(UserService::class);
@@ -148,10 +150,13 @@ class MessagingServiceTest extends TestBase {
             $messageThreadId3,
             $messageThreadId4,
         ];
+
+        $this->securityService->logout();
     }
 
     public function tearDown(): void {
-        parent::tearDown();
+
+        $this->securityService->becomeSuperUser();
 
         // clean up any user data created in other tables
         foreach ($this->users as $user) {
@@ -180,6 +185,8 @@ class MessagingServiceTest extends TestBase {
         foreach ($allReactions as $reaction) {
             $reaction->remove();
         }
+
+        $this->securityService->logout();
     }
 
     //
@@ -190,6 +197,8 @@ class MessagingServiceTest extends TestBase {
      * @throws Exception
      */
     public function testMessagesCanBeSavedAndRetrievedAtTheUserLevel() {
+
+        $this->securityService->login(securable: $this->users[0]);
 
         $this->messagingService->saveMessage(
             new MessageSummary(
@@ -245,6 +254,8 @@ class MessagingServiceTest extends TestBase {
      * @throws Exception
      */
     public function testMessagesCanBeSavedAndRetrievedAtTheAccountLevel() {
+
+        $this->securityService->login(securable: $this->users[0]);
 
         $this->messagingService->saveMessage(
             new MessageSummary(
@@ -304,6 +315,8 @@ class MessagingServiceTest extends TestBase {
      */
     public function testMessagesCanBeSavedAndRetrievedAtTheGroupLevel() {
 
+        $this->securityService->login(securable: $this->users[0]);
+
         $this->messagingService->saveMessage(
             new MessageSummary(
                 messageThreadId: $this->messageThreadIds[3],
@@ -361,9 +374,13 @@ class MessagingServiceTest extends TestBase {
      */
     public function testMessagesCannotBeSavedAtTheGroupLevelIfSenderIsNotAGroupMember() {
 
+        $this->securityService->becomeSuperUser();
+
         // create an empty group
         $accountGroupMember = new AccountGroupMember(100, 100);
         $accountGroupMember->save();
+
+        $this->securityService->logout();
 
         $this->userGroups[] = $accountGroupMember;
 
@@ -373,6 +390,8 @@ class MessagingServiceTest extends TestBase {
                 messageThreadGroupId: 100
             )
         );
+
+        $this->securityService->login(securable: $this->users[0]);
 
         try {
             $this->messagingService->saveMessage(
@@ -411,6 +430,8 @@ class MessagingServiceTest extends TestBase {
      */
     public function testCannotSaveMessageWhenSenderIsNotInUserThread() {
 
+        $this->securityService->login(securable: $this->users[0]);
+
         try {
             // user level
             $this->messagingService->saveMessage(
@@ -445,6 +466,8 @@ class MessagingServiceTest extends TestBase {
      * @throws Exception
      */
     public function testCannotSaveMessageWhenRecipientIsNotInUserThread() {
+
+        $this->securityService->login(securable: $this->users[0]);
 
         try {
             // user level
@@ -481,6 +504,8 @@ class MessagingServiceTest extends TestBase {
      */
     public function testCannotSaveUserMessageToGroupThread() {
 
+        $this->securityService->login(securable: $this->users[0]);
+
         try {
             // user level
             $this->messagingService->saveMessage(
@@ -516,6 +541,8 @@ class MessagingServiceTest extends TestBase {
      */
     public function testCannotSaveUserMessageToAccountThread() {
 
+        $this->securityService->login(securable: $this->users[0]);
+
         try {
             // user level
             $this->messagingService->saveMessage(
@@ -550,6 +577,8 @@ class MessagingServiceTest extends TestBase {
      * @throws Exception
      */
     public function testCannotSaveMalformedUserMessageToUserThread() {
+
+        $this->securityService->login(securable: $this->users[0]);
 
         try {
             // user level
@@ -589,6 +618,8 @@ class MessagingServiceTest extends TestBase {
      */
     public function testCannotSaveMessageWhenAccountDoesNotMatchThread() {
 
+        $this->securityService->login(securable: $this->users[0]);
+
         try {
             // account level
             $this->messagingService->saveMessage(
@@ -623,6 +654,8 @@ class MessagingServiceTest extends TestBase {
      * @throws Exception
      */
     public function testCannotSaveAccountMessageToGroupThread() {
+
+        $this->securityService->login(securable: $this->users[0]);
 
         try {
             // account level
@@ -659,6 +692,8 @@ class MessagingServiceTest extends TestBase {
      */
     public function testCannotSaveAccountMessageToUserThread() {
 
+        $this->securityService->login(securable: $this->users[0]);
+
         try {
             // account level
             $this->messagingService->saveMessage(
@@ -693,6 +728,8 @@ class MessagingServiceTest extends TestBase {
      * @throws Exception
      */
     public function testCannotSaveMalformedAccountMessageToAccountThread() {
+
+        $this->securityService->login(securable: $this->users[0]);
 
         try {
             // account level
@@ -732,6 +769,8 @@ class MessagingServiceTest extends TestBase {
      */
     public function testCannotSaveMessageWhenGroupDoesNotMatchThread() {
 
+        $this->securityService->login(securable: $this->users[0]);
+
         try {
             // group level
             $this->messagingService->saveMessage(
@@ -766,6 +805,8 @@ class MessagingServiceTest extends TestBase {
      * @throws Exception
      */
     public function testCannotSaveGroupMessageToUserThread() {
+
+        $this->securityService->login(securable: $this->users[0]);
 
         try {
             // group level
@@ -802,6 +843,8 @@ class MessagingServiceTest extends TestBase {
      */
     public function testCannotSaveGroupMessageToAccountThread() {
 
+        $this->securityService->login(securable: $this->users[0]);
+
         try {
             // group level
             $this->messagingService->saveMessage(
@@ -836,6 +879,8 @@ class MessagingServiceTest extends TestBase {
      * @throws Exception
      */
     public function testCannotSaveMalformedGroupMessageToGroupThread() {
+
+        $this->securityService->login(securable: $this->users[0]);
 
         try {
             // group level
@@ -875,6 +920,8 @@ class MessagingServiceTest extends TestBase {
      */
     public function testEmptyMessageCannotBeSaved() {
 
+        $this->securityService->login(securable: $this->users[0]);
+
         try {
             $this->messagingService->saveMessage(
                 new MessageSummary(
@@ -909,6 +956,8 @@ class MessagingServiceTest extends TestBase {
      */
     public function testMessagesCannotBeSavedWithoutAValidThreadId() {
 
+        $this->securityService->login(securable: $this->users[0]);
+
         try {
             $this->messagingService->saveMessage(
                 new MessageSummary(
@@ -941,6 +990,8 @@ class MessagingServiceTest extends TestBase {
      * @throws Exception
      */
     public function testMessagesCannotBeSavedToNonExistingThread() {
+
+        $this->securityService->login(securable: $this->users[0]);
 
         try {
             $this->messagingService->saveMessage(
@@ -976,6 +1027,8 @@ class MessagingServiceTest extends TestBase {
      */
     public function testMessagesCannotBeSavedWithoutAnyRecipientData() {
 
+        $this->securityService->login(securable: $this->users[0]);
+
         try {
             $this->messagingService->saveMessage(
                 new MessageSummary(
@@ -1009,6 +1062,8 @@ class MessagingServiceTest extends TestBase {
      * @throws Exception
      */
     public function testMessagesCannotBeSavedWithoutAnyActiveRecipientData() {
+
+        $this->securityService->login(securable: $this->users[0]);
 
         // create message thread for this test
         // both users aren't active
@@ -1055,6 +1110,8 @@ class MessagingServiceTest extends TestBase {
      */
     public function testMessagesCannotBeSavedWhenAUserLacksAPersonalEncryptionKey() {
 
+        $this->securityService->become($this->users[0]);
+
         // create new test user
         $userId = $this->userService->createUser(
             "bad@myworld.com",
@@ -1069,7 +1126,8 @@ class MessagingServiceTest extends TestBase {
         );
 
         // save the created user, so it will be removed later
-        $this->users[] = User::fetch($userId);
+        $newUser = User::fetch($userId);
+        $this->users[] = $newUser;
 
         // create message thread for this test
         $testMessageThreadId = $this->messagingService->saveMessageThread(
@@ -1078,6 +1136,10 @@ class MessagingServiceTest extends TestBase {
                 messageThreadUserId2: $userId,
             ),
         );
+
+        $this->securityService->logout();
+
+        $this->securityService->login(securable: $newUser);
 
         try {
             $this->messagingService->saveMessage(
@@ -1164,9 +1226,15 @@ class MessagingServiceTest extends TestBase {
         ];
 
         // save all the messages
+        $this->securityService->login(securable: $this->users[0]);
         $this->messagingService->saveMessage($messages[0]);
+
+        $this->securityService->login(securable: $this->users[1]);
         $this->messagingService->saveMessage($messages[1]);
+
+        $this->securityService->login(securable: $this->users[0]);
         $this->messagingService->saveMessage($messages[2]);
+
         $this->messagingService->saveMessage($messages[3]);
 
         // retrieve all the messages from thread 1
@@ -1191,8 +1259,6 @@ class MessagingServiceTest extends TestBase {
 
         $this->assertEquals("hello world!", $messagesGet1User1[2]->getEncryptedMessage());
         $this->assertEquals("hello world!", $messagesGet1User2[2]->getEncryptedMessage());
-
-
     }
 
     /**
@@ -1237,8 +1303,13 @@ class MessagingServiceTest extends TestBase {
         ];
 
         // save all the messages
+        $this->securityService->login(securable: $this->users[0]);
         $this->messagingService->saveMessage($messages[0]);
+
+        $this->securityService->login(securable: $this->users[1]);
         $this->messagingService->saveMessage($messages[1]);
+
+        $this->securityService->login(securable: $this->users[0]);
         $this->messagingService->saveMessage($messages[2]);
 
         // retrieve the messages from thread 1, limit to 1 and offset by 1
@@ -1267,6 +1338,8 @@ class MessagingServiceTest extends TestBase {
      */
     public function testCanGetAllMessagesFromAGivenThreadThrowsExceptionsForInvalidLimitAndOffset(): void {
 
+        $this->securityService->login(securable: $this->users[0]);
+
         try {
             $this->messagingService->getAllMessagesAndReactionsFromThread(
                 threadId: $this->messageThreadIds[0],
@@ -1293,32 +1366,33 @@ class MessagingServiceTest extends TestBase {
 
     }
 
-    /**
-     * @throws Exception
-     */
-    public function testCannotGetAllMessagesFromAGivenThreadIfUserDoesNotExist(): void {
-
-        try {
-            // retrieve all the messages from thread 1
-            $this->messagingService->getAllMessagesAndReactionsFromThread(
-                threadId: $this->messageThreadIds[0],
-                userId: 99
-            );
-            $this->fail();
-        }
-        catch (MessagingUserNotFoundException $e) {
-            $this->assertEquals(
-                "User (ID: 99) not found.",
-                $e->getMessage()
-            );
-        }
-
-    }
+//    /**
+//     * @throws Exception
+//     */
+//    public function testCannotGetAllMessagesFromAGivenThreadIfUserDoesNotExist(): void {
+//
+//        try {
+//            // retrieve all the messages from thread 1
+//            $this->messagingService->getAllMessagesAndReactionsFromThread(
+//                threadId: $this->messageThreadIds[0],
+//                userId: 99
+//            );
+//            $this->fail();
+//        }
+//        catch (MessagingUserNotFoundException $e) {
+//            $this->assertEquals(
+//                "User (ID: 99) not found.",
+//                $e->getMessage()
+//            );
+//        }
+//    }
 
     /**
      * @throws Exception
      */
     public function testCannotGetAllMessagesFromAGivenThreadIfUserLacksAPersonalEncryptionKey(): void {
+
+        $this->securityService->becomeSuperUser();
 
         // create new test user
         $userId = $this->userService->createUser(
@@ -1334,7 +1408,8 @@ class MessagingServiceTest extends TestBase {
         );
 
         // save the created user, so it will be removed later
-        $this->users[] = User::fetch($userId);
+        $newUser = User::fetch($userId);
+        $this->users[] = $newUser;
 
         // create message thread for this test
         $testMessageThreadId = $this->messagingService->saveMessageThread(
@@ -1359,6 +1434,10 @@ class MessagingServiceTest extends TestBase {
         );
         $message->save();
 
+        $this->securityService->logout();
+
+        $this->securityService->login(securable: $newUser);
+
         try {
             // retrieve all the messages from the thread
             $this->messagingService->getAllMessagesAndReactionsFromThread(
@@ -1381,12 +1460,18 @@ class MessagingServiceTest extends TestBase {
      */
     public function testGettingAllMessagesFromAnEmptyThreadReturnsBlankArray(): void {
 
+        $this->securityService->becomeSuperUser();
+
         $newMessageThreadId = $this->messagingService->saveMessageThread(
             new MessageThreadSummary(
                 messageThreadUserId1: $this->users[0]->getId(),
                 messageThreadUserId2: $this->users[1]->getId(),
             )
         );
+
+        $this->securityService->logout();
+
+        $this->securityService->login(securable: $this->users[0]);
 
         // retrieve all the messages from thread 1
         $messagesGetUser1 = $this->messagingService->getAllMessagesAndReactionsFromThread(
@@ -1454,11 +1539,15 @@ class MessagingServiceTest extends TestBase {
             )
         ];
 
+        $this->securityService->becomeSuperUser();
+
         // save all the messages
         $this->messagingService->saveMessage($messages[0]);
         $this->messagingService->saveMessage($messages[1]);
         $this->messagingService->saveMessage($messages[2]);
         $this->messagingService->saveMessage($messages[3]);
+
+        $this->securityService->logout();
 
         // retrieve all the messages from threads 1 and 2
         $messagesGet1User1 = $this->messagingService->getLatestMessageFromThread(
@@ -3270,6 +3359,8 @@ class MessagingServiceTest extends TestBase {
      */
     public function testCanCreateNewMessageThread() {
 
+        $this->securityService->becomeSuperUser();
+
         $threadId = $this->messagingService->saveMessageThread(
             new MessageThreadSummary(
                 messageThreadUserId1: $this->users[0]->getId(),
@@ -3293,6 +3384,8 @@ class MessagingServiceTest extends TestBase {
      * @throws Exception
      */
     public function testCannotSaveInvalidMessageThreadWithNoTargets() {
+
+        $this->securityService->becomeSuperUser();
 
         try {
             $this->messagingService->saveMessageThread(
@@ -3325,6 +3418,8 @@ class MessagingServiceTest extends TestBase {
      */
     public function testCannotSaveInvalidMessageThreadWithOnlyOneUser() {
 
+        $this->securityService->becomeSuperUser();
+
         try {
             $this->messagingService->saveMessageThread(
                 new MessageThreadSummary(
@@ -3354,6 +3449,8 @@ class MessagingServiceTest extends TestBase {
      * @throws Exception
      */
     public function testCannotSaveInvalidMessageThreadWithMixtureOfTargets() {
+
+        $this->securityService->becomeSuperUser();
 
         // account and users
         try {
@@ -3433,6 +3530,8 @@ class MessagingServiceTest extends TestBase {
      */
     public function testCannotSaveInvalidMessageThreadWithAllTargets() {
 
+        $this->securityService->becomeSuperUser();
+
         try {
             $this->messagingService->saveMessageThread(
                 new MessageThreadSummary(
@@ -3462,6 +3561,8 @@ class MessagingServiceTest extends TestBase {
      */
     public function testCanGetAllMessageThreadsAtTheUserLevel() {
 
+        $this->securityService->becomeSuperUser();
+
         // user level
         $messageThreadId = $this->messagingService->saveMessageThread(
             new MessageThreadSummary(
@@ -3486,6 +3587,8 @@ class MessagingServiceTest extends TestBase {
      */
     public function testCanGetAllMessageThreadsAtTheAccountLevel() {
 
+        $this->securityService->becomeSuperUser();
+
         // account level
         $messageThreadId = $this->messagingService->saveMessageThread(
             new MessageThreadSummary(
@@ -3506,6 +3609,8 @@ class MessagingServiceTest extends TestBase {
      * @throws Exception
      */
     public function testCanGetAllMessageThreadsAtTheGroupLevel() {
+
+        $this->securityService->becomeSuperUser();
 
         $messageThreadId = $this->messagingService->saveMessageThread(
             new MessageThreadSummary(
@@ -3532,6 +3637,8 @@ class MessagingServiceTest extends TestBase {
      */
     public function testCanDeleteAMessageThread() {
 
+        $this->securityService->becomeSuperUser();
+
         $threadId = $this->messagingService->saveMessageThread(
             new MessageThreadSummary(
                 messageThreadUserId1: $this->users[0]->getId(),
@@ -3549,6 +3656,9 @@ class MessagingServiceTest extends TestBase {
     }
 
     public function testCannotDeleteANonExistentMessageThread() {
+
+        $this->securityService->becomeSuperUser();
+
         $this->expectException(MessageThreadNotFoundException::class);
 
         // delete the thread

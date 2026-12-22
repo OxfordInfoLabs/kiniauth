@@ -38,7 +38,7 @@ use Kinikit\Persistence\ORM\Exception\ObjectNotFoundException;
 
 
 /**
- * Service for sending and querying for sent messages.
+ * Service for sending, querying, modifying and deleting of messages/reactions/threads.
  *
  */
 class MessagingService {
@@ -60,7 +60,6 @@ class MessagingService {
      * @return void
      * @throws Exception
      *
-     * @objectInterceptorDisabled
      */
     public function saveMessage(MessageSummary $messageSummary): void {
 
@@ -192,6 +191,8 @@ class MessagingService {
      *
      * @return array
      * @throws Exception
+     *
+     * @objectInterceptorDisabled
      */
     private function getAllValidUsers(
         ?int $senderUserId,

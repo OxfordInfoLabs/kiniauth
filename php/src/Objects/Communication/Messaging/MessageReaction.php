@@ -10,6 +10,8 @@ use Exception;
  *
  * @table ka_message_reaction
  * @generate
+ *
+ * @interceptor Kiniauth\Objects\Communication\Messaging\MessageReactionInterceptor
  */
 class MessageReaction extends MessageReactionSummary {
 
