@@ -242,6 +242,7 @@ class Messaging {
      * @param int $messageThreadId
      *
      * @return void
+     * @throws Exception
      */
     public function deleteMessageThread(int $messageThreadId): void {
         $this->messagingService->deleteMessageThread(
