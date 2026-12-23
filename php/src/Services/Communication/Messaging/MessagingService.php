@@ -33,7 +33,11 @@ use Kiniauth\Objects\Communication\Messaging\MessageThread;
 use Kiniauth\Objects\Communication\Messaging\MessageThreadSummary;
 use Kiniauth\Objects\Security\Role;
 use Kiniauth\Objects\Security\User;
+use Kiniauth\Services\Security\ActiveRecordInterceptor;
+use Kiniauth\Services\Security\SecurityService;
 use Kinikit\Core\Configuration\Configuration;
+use Kinikit\Core\DependencyInjection\Container;
+use Kinikit\Core\Exception\AccessDeniedException;
 use Kinikit\Persistence\ORM\Exception\ObjectNotFoundException;
 
 
@@ -43,9 +47,33 @@ use Kinikit\Persistence\ORM\Exception\ObjectNotFoundException;
  */
 class MessagingService {
 
+    private SecurityService $securityService;
+
     /**
      */
-    public function __construct() {
+    public function __construct(SecurityService $securityService) {
+        $this->securityService = $securityService;
+    }
+
+    /**
+     * Get the details of the logged-in user
+     *
+     * @return array
+     * @throws MessagingUserNotFoundException
+     */
+    private function getLoggedInUserDetails(): array {
+
+        $loggedInDetails = $this->securityService->getLoggedInSecurableAndAccount();
+        $loggedInUser = $loggedInDetails[0] ?? null;
+
+        if (!$loggedInUser) {
+            throw new MessagingUserNotFoundException($loggedInUser);
+        }
+
+        return [
+            "userId" => $loggedInUser instanceof User ? $loggedInUser->getId() : null,
+            "isSuperUser" => $this->securityService->isSuperUserLoggedIn()
+        ];
     }
 
     //
@@ -63,6 +91,18 @@ class MessagingService {
      */
     public function saveMessage(MessageSummary $messageSummary): void {
 
+        $loggedInDetails = $this->getLoggedInUserDetails();
+
+        if (
+            !$loggedInDetails["isSuperUser"] &&
+            $loggedInDetails["userId"] !== $messageSummary->getSenderUserId()
+        ) {
+            throw new AccessDeniedException(
+                "User (ID: {$loggedInDetails["userId"]}) attempting to send messages on behalf of user " .
+                "(ID: {$messageSummary->getSenderUserId()})."
+            );
+        }
+
         // make sure the message isn't empty
         if (
             $messageSummary->getEncryptedMessage() === null ||
@@ -71,6 +111,7 @@ class MessagingService {
             throw new EmptyMessageException();
         }
 
+        // verify the thread ID is valid
         $threadId = $messageSummary->getMessageThreadId();
 
         if (!$threadId) {
@@ -193,6 +234,7 @@ class MessagingService {
      * @throws Exception
      *
      * @objectInterceptorDisabled
+     *
      */
     private function getAllValidUsers(
         ?int $senderUserId,
@@ -291,10 +333,14 @@ class MessagingService {
                 array_fill(0, count($userIds), '?')
             );
 
-            return User::filter(
-                "WHERE status = 'ACTIVE' AND id IN ($userPlaceholders)",
-                [...$userIds]
-            );
+            $users = Container::instance()->get(ActiveRecordInterceptor::class)
+                ->executeInsecure(fn() => User::filter(
+                    "WHERE status = 'ACTIVE' AND id IN ($userPlaceholders)",
+                    [...$userIds]
+                ));
+
+            return $users;
+
         }
 
         return [];
@@ -497,12 +543,20 @@ class MessagingService {
      * @return void
      * @throws Exception
      */
-    public function editMessage(
-        int $threadId,
-        int $messageId,
-        string $newMessage,
-        $userId = User::LOGGED_IN_USER
-    ): void {
+    public function editMessage(int $threadId, int $messageId, string $newMessage, $userId = User::LOGGED_IN_USER): void {
+
+        $loggedInDetails = $this->getLoggedInUserDetails();
+
+        if (
+            !$loggedInDetails["isSuperUser"] &&
+            $loggedInDetails["userId"] !== $userId
+        ) {
+            throw new AccessDeniedException(
+                "User (ID {$loggedInDetails['userId']}) is not authorized to edit $userId's messages"
+            );
+        }
+
+        $loggedInUserDetails = $this->getLoggedInUserDetails();
 
         // make sure the message isn't empty
         if (trim($newMessage) === '') {
@@ -520,7 +574,10 @@ class MessagingService {
         }
 
         // only allow the user who sent the message to edit it
-        if ($messages[0]->getSenderUserId() !== $userId) {
+        if (
+            !$loggedInUserDetails["isSuperUser"] &&
+            $messages[0]->getSenderUserId() !== $userId
+        ) {
             throw new MessageSenderMismatchException(userId: $userId, messageId: $messageId);
         }
 
@@ -577,12 +634,22 @@ class MessagingService {
      *
      * @param int $threadId
      * @param int $messageId
-     * @param $userId
+     * @param int $userId
      *
      * @return void
      * @throws Exception
      */
     public function markMessageRead(int $threadId, int $messageId, $userId = User::LOGGED_IN_USER): void {
+
+        $loggedInDetails = $this->getLoggedInUserDetails();
+
+        // Only a super-user can mark a message as read for another user
+        if ($loggedInDetails["userId"] !== $userId && !$loggedInDetails["isSuperUser"]) {
+            throw new AccessDeniedException(
+                "User (ID {$loggedInDetails['userId']}) is not authorized to mark this message as read"
+            );
+        }
+
         $message = Message::filter("WHERE messageThreadId = ? AND messageId = ? AND receiverUserId = ?",
             [$threadId, $messageId, $userId]
         );
@@ -626,6 +693,17 @@ class MessagingService {
 
         if ($offset < 0) {
             throw new InvalidMessagePaginationException(message: "Offset cannot be negative.");
+        }
+
+        $loggedInDetails = $this->getLoggedInUserDetails();
+
+        if (
+            !$loggedInDetails["isSuperUser"] &&
+            $loggedInDetails["userId"] !== $userId
+        ) {
+            throw new AccessDeniedException(
+                "User (ID {$loggedInDetails['userId']}) is not authorized to get $userId's messages"
+            );
         }
 
         // check that the user is active
@@ -721,6 +799,17 @@ class MessagingService {
      */
     public function getLatestMessageFromThread(int $threadId, $userId = User::LOGGED_IN_USER): ?MessageSummary {
 
+        $loggedInDetails = $this->getLoggedInUserDetails();
+
+        if (
+            !$loggedInDetails["isSuperUser"] &&
+            $loggedInDetails["userId"] !== $userId
+        ) {
+            throw new AccessDeniedException(
+                "User (ID {$loggedInDetails['userId']}) is not authorized to get $userId's messages"
+            );
+        }
+
         // check that the user is active
         $user = User::filter(
             "WHERE status = 'ACTIVE' AND id = ?",
@@ -774,6 +863,18 @@ class MessagingService {
      * @throws Exception
      */
     public function deleteMessageForUser(int $threadId, int $messageId, $userId = User::LOGGED_IN_USER): void {
+
+        $loggedInDetails = $this->getLoggedInUserDetails();
+
+        if (
+            !$loggedInDetails["isSuperUser"] &&
+            $loggedInDetails["userId"] !== $userId
+        ) {
+            throw new AccessDeniedException(
+                "User (ID {$loggedInDetails['userId']}) is not authorized to delete $userId's messages"
+            );
+        }
+
         $messages = Message::filter(
             "WHERE messageThreadId = ? AND messageId = ? AND receiverUserId = ?",
             [$threadId, $messageId, $userId]
@@ -806,6 +907,18 @@ class MessagingService {
      * @throws Exception
      */
     public function deleteMessageForAllUsers(int $threadId, int $messageId, $userId = User::LOGGED_IN_USER): void {
+
+        $loggedInDetails = $this->getLoggedInUserDetails();
+
+        if (
+            !$loggedInDetails["isSuperUser"] &&
+            $loggedInDetails["userId"] !== $userId
+        ) {
+            throw new AccessDeniedException(
+                "User (ID {$loggedInDetails['userId']}) is not authorized to delete $userId's messages"
+            );
+        }
+
         $messages = Message::filter(
             "WHERE messageThreadId = ? AND messageId = ?",
             [$threadId, $messageId]

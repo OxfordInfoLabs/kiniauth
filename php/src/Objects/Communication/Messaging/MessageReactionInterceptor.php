@@ -3,6 +3,7 @@
 namespace Kiniauth\Objects\Communication\Messaging;
 
 use Kiniauth\Objects\Account\Account;
+use Kiniauth\Objects\Security\User;
 use Kiniauth\Services\Security\SecurityService;
 use Kinikit\Persistence\ORM\Interceptor\DefaultORMInterceptor;
 
@@ -31,8 +32,8 @@ class MessageReactionInterceptor extends DefaultORMInterceptor {
         if ($this->securityService->isSuperUserLoggedIn() || $this->disabled) {
             return true;
         } else {
-            /** @var Account $loggedInAccount */
-            $loggedInAccount = $this->securityService->getLoggedInSecurableAndAccount()[1];
+            /** @var User $loggedInUser */
+            $loggedInUser = $this->securityService->getLoggedInSecurableAndAccount()[0];
 
             return true;
         }
@@ -46,8 +47,8 @@ class MessageReactionInterceptor extends DefaultORMInterceptor {
         if ($this->securityService->isSuperUserLoggedIn() || $this->disabled) {
             return true;
         } else {
-            /** @var Account $loggedInAccount */
-            $loggedInAccount = $this->securityService->getLoggedInSecurableAndAccount()[1];
+            /** @var User $loggedInUser */
+            $loggedInUser = $this->securityService->getLoggedInSecurableAndAccount()[0];
 
             return true;
         }

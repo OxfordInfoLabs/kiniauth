@@ -6,7 +6,7 @@ use Exception;
 
 class MessagingUserNotFoundException extends Exception {
 
-    public function __construct(int $userId) {
+    public function __construct(?int $userId) {
         parent::__construct("User (ID: $userId) not found.");
     }
 
