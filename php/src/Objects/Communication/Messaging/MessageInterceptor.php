@@ -140,7 +140,7 @@ class MessageInterceptor extends DefaultORMInterceptor {
         }
 
         // Changing the message date is only allowed for the sender
-        if ($persistedMessage->getMessageDate() !== $object->getMessageDate()) {
+        if ($persistedMessage->getMessageDate() != $object->getMessageDate()) {
             $this->assertSender(message: $persistedMessage, userId: $userId);
         }
 

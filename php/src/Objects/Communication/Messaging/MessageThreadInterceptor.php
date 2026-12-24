@@ -36,7 +36,6 @@ class MessageThreadInterceptor extends DefaultORMInterceptor {
         } else {
             throw new AccessDeniedException("Only super users can create message threads");
         }
-
     }
 
     /**
@@ -46,6 +45,7 @@ class MessageThreadInterceptor extends DefaultORMInterceptor {
      * @throws AccessDeniedException
      */
     public function preDelete($object): bool {
+
         if ($this->securityService->isSuperUserLoggedIn() || $this->disabled) {
             return true;
         } else {

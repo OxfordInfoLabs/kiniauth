@@ -39,6 +39,7 @@ use Kinikit\Core\Configuration\Configuration;
 use Kinikit\Core\DependencyInjection\Container;
 use Kinikit\Core\Exception\AccessDeniedException;
 use Kinikit\Persistence\ORM\Exception\ObjectNotFoundException;
+use Throwable;
 
 
 /**
@@ -86,7 +87,7 @@ class MessagingService {
      * @param MessageSummary $messageSummary
      *
      * @return void
-     * @throws Exception
+     * @throws Exception|Throwable
      *
      */
     public function saveMessage(MessageSummary $messageSummary): void {
@@ -98,7 +99,7 @@ class MessagingService {
             $loggedInDetails["userId"] !== $messageSummary->getSenderUserId()
         ) {
             throw new AccessDeniedException(
-                "User (ID: {$loggedInDetails["userId"]}) attempting to send messages on behalf of user " .
+                "User (ID: {$loggedInDetails["userId"]}) is not authorized to send messages on for user " .
                 "(ID: {$messageSummary->getSenderUserId()})."
             );
         }
@@ -231,7 +232,7 @@ class MessagingService {
      * @param ?int $receiverGroupId
      *
      * @return array
-     * @throws Exception
+     * @throws Exception|Throwable
      *
      * @objectInterceptorDisabled
      *
@@ -249,11 +250,12 @@ class MessagingService {
         if ($receiverGroupId) {
 
             // Get all accounts belonging to the receiver group
-            $accountIds = AccountGroupMember::values(
+            $accountIds = Container::instance()->get(ActiveRecordInterceptor::class)
+                ->executeInsecure(fn() => AccountGroupMember::values(
                 "member_account_id",
                 "WHERE account_group_id = ?",
                 [$receiverGroupId]
-            );
+            ));
 
             // Get all users belonging to those accounts.
             if ($accountIds) {
@@ -266,10 +268,11 @@ class MessagingService {
                     array_fill(0, count($accountIds), '?')
                 );
 
-                $accountUsers = User::filter(
+                $accountUsers = Container::instance()->get(ActiveRecordInterceptor::class)
+                    ->executeInsecure(fn() => User::filter(
                     "WHERE roles.scope = ? AND roles.account_id IN ($accountPlaceholders)",
                     [Role::SCOPE_ACCOUNT, ...$accountIds]
-                );
+                ));
 
                 $userIds = array_values(array_unique(array_map(
                     fn($user) => $user->getId(),
@@ -294,10 +297,11 @@ class MessagingService {
         elseif ($receiverAccountId) {
 
             // resolve the account directly
-            $accountUsers = User::filter(
+            $accountUsers = Container::instance()->get(ActiveRecordInterceptor::class)
+                ->executeInsecure(fn() => User::filter(
                 "WHERE roles.scope = ? AND roles.account_id = ?",
                 [Role::SCOPE_ACCOUNT, $receiverAccountId]
-            );
+            ));
 
             $userIds = array_values(array_unique(array_map(
                 fn($user) => $user->getId(),
@@ -333,14 +337,11 @@ class MessagingService {
                 array_fill(0, count($userIds), '?')
             );
 
-            $users = Container::instance()->get(ActiveRecordInterceptor::class)
+            return Container::instance()->get(ActiveRecordInterceptor::class)
                 ->executeInsecure(fn() => User::filter(
                     "WHERE status = 'ACTIVE' AND id IN ($userPlaceholders)",
                     [...$userIds]
                 ));
-
-            return $users;
-
         }
 
         return [];
@@ -541,7 +542,7 @@ class MessagingService {
      * @param int $userId
      *
      * @return void
-     * @throws Exception
+     * @throws Exception|Throwable
      */
     public function editMessage(int $threadId, int $messageId, string $newMessage, $userId = User::LOGGED_IN_USER): void {
 
@@ -588,10 +589,11 @@ class MessagingService {
 
             $receiverUserId = $message->getReceiverUserId();
 
-            $user = User::filter(
+            $user = Container::instance()->get(ActiveRecordInterceptor::class)
+                ->executeInsecure(fn() => User::filter(
                 "WHERE status = 'ACTIVE' AND id = ?",
                 [$receiverUserId]
-            );
+            ));
 
             if (empty($user)) {
                 throw new MessagingUserNotFoundException(userId: $receiverUserId);
@@ -702,7 +704,7 @@ class MessagingService {
             $loggedInDetails["userId"] !== $userId
         ) {
             throw new AccessDeniedException(
-                "User (ID {$loggedInDetails['userId']}) is not authorized to get $userId's messages"
+                "User (ID {$loggedInDetails['userId']}) is not authorized to get user (ID: $userId) messages"
             );
         }
 
@@ -806,7 +808,7 @@ class MessagingService {
             $loggedInDetails["userId"] !== $userId
         ) {
             throw new AccessDeniedException(
-                "User (ID {$loggedInDetails['userId']}) is not authorized to get $userId's messages"
+                "User (ID {$loggedInDetails['userId']}) is not authorized to get user (ID: $userId) messages"
             );
         }
 
@@ -871,7 +873,7 @@ class MessagingService {
             $loggedInDetails["userId"] !== $userId
         ) {
             throw new AccessDeniedException(
-                "User (ID {$loggedInDetails['userId']}) is not authorized to delete $userId's messages"
+                "User (ID {$loggedInDetails['userId']}) is not authorized to delete user (ID: $userId) messages"
             );
         }
 
@@ -915,7 +917,7 @@ class MessagingService {
             $loggedInDetails["userId"] !== $userId
         ) {
             throw new AccessDeniedException(
-                "User (ID {$loggedInDetails['userId']}) is not authorized to delete $userId's messages"
+                "User (ID {$loggedInDetails['userId']}) is not authorized to delete user (ID: $userId) messages"
             );
         }
 
@@ -952,6 +954,18 @@ class MessagingService {
      * @throws Exception
      */
     public function saveMessageReaction(MessageReactionSummary $messageReactionSummary): void {
+
+        $loggedInDetails = $this->getLoggedInUserDetails();
+
+        if (
+            !$loggedInDetails["isSuperUser"] &&
+            $loggedInDetails["userId"] !== $messageReactionSummary->getSenderUserId()
+        ) {
+            throw new AccessDeniedException(
+                "User (ID {$loggedInDetails['userId']}) is not authorized to create reactions for user ".
+                "(ID: {$messageReactionSummary->getSenderUserId()})."
+            );
+        }
 
         $reaction = $messageReactionSummary->getReaction();
         $threadId = $messageReactionSummary->getMessageThreadId();
@@ -1029,6 +1043,19 @@ class MessagingService {
      * @throws Exception
      */
     public function deleteMessageReaction(int $threadId, int $messageId, $userId = User::LOGGED_IN_USER): void {
+
+        $loggedInDetails = $this->getLoggedInUserDetails();
+
+        if (
+            !$loggedInDetails["isSuperUser"] &&
+            $loggedInDetails["userId"] !== $userId
+        ) {
+            throw new AccessDeniedException(
+                "User (ID {$loggedInDetails['userId']}) is not authorized to delete reactions for user ".
+                "(ID: $userId)."
+            );
+        }
+
         // verify that the user has access to this message
         $messages = Message::filter(
             "WHERE messageThreadId = ? AND messageId = ? AND receiverUserId = ?",
@@ -1074,6 +1101,7 @@ class MessagingService {
      * @throws MessageThreadNotFoundException
      */
     public function getMessageThreadSummaryById(int $messageThreadId): MessageThreadSummary {
+
         try{
             $messageThread = MessageThread::fetch($messageThreadId)->returnSummary();
         } catch (ObjectNotFoundException) {
@@ -1124,7 +1152,6 @@ class MessagingService {
 
         return MessageThread::filter($query, [$messageThreadGroupId]);
     }
-
 
     /**
      * Save a new message thread
